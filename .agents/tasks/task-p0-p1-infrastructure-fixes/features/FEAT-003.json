@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "feat",
   "description": "Implement P1 MessageBus abstraction and create Architecture Decision Records (ADRs). The MessageBus ensures Hermes never depends directly on Redis Streams - all inter-module communication goes through the MessageBus ABC.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "STEP 1 - Create MessageBus abstraction (src/hermes/core/bus.py - NEW FILE): Define abstract base class MessageBus with methods: async publish(channel: str, message: dict[str, Any]) -> None, async subscribe(channel: str, handler: Callable) -> None, async unsubscribe(channel: str) -> None, async start() -> None, async stop() -> None, async health_check() -> bool. Use ABC + abstractmethod pattern consistent with HermesPlugin.",
 
@@ -51,5 +51,5 @@
     "grep -c 'class RedisStreamsBus' src/hermes/core/bus.py returns 1"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All steps completed successfully. MessageBus ABC follows same pattern as HermesPlugin (ABC + abstractmethod). InMemoryBus supports both async and sync handlers. RedisStreamsBus uses conditional import of redis.asyncio with try/except ImportError. pyproject.toml already had structlog>=24.0.0 and redis>=5.0.0 in dependencies, no changes needed. All 5 ADRs created in docs/adr/ directory. AST validation passes for all src/ and tests/ files."
 }

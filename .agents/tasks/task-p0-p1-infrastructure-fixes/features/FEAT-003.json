@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "feat",
   "description": "Implement P1 MessageBus abstraction and create Architecture Decision Records (ADRs). The MessageBus ensures Hermes never depends directly on Redis Streams - all inter-module communication goes through the MessageBus ABC.",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "STEP 1 - Create MessageBus abstraction (src/hermes/core/bus.py - NEW FILE): Define abstract base class MessageBus with methods: async publish(channel: str, message: dict[str, Any]) -> None, async subscribe(channel: str, handler: Callable) -> None, async unsubscribe(channel: str) -> None, async start() -> None, async stop() -> None, async health_check() -> bool. Use ABC + abstractmethod pattern consistent with HermesPlugin.",
 

@@ -2,7 +2,7 @@
   "id": "FEAT-001",
   "type": "feat",
   "description": "Implement the Event Impact Engine (src/hermes/plugins/research_engine/impact.py), its comprehensive unit tests (tests/plugins/test_impact_engine.py), and the ADR (docs/adr/ADR-009-event-impact-scoring.md). This engine quantifies historical price impact per event type with statistics grouped by event category, exchange tier, and market regime. It integrates with the existing ConfidenceEngine for sample-size-based confidence scoring.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create src/hermes/plugins/research_engine/impact.py with: (a) HistoricalOutcome dataclass (event_type: EventCategory, exchange_tier: int, market_regime: str, return_1h: float, return_4h: float, return_24h: float, return_7d: float), (b) EventImpactProfile dataclass with all fields specified in the requirements (event_type, sample_size, avg_return_1h/4h/24h/7d, median_return_24h, std_dev_24h, win_rate_24h, max_impact, min_impact, impact_by_tier, impact_by_regime, confidence), (c) EventImpactEngine class with compute_profiles(outcomes: list[HistoricalOutcome]) -> list[EventImpactProfile] method that groups by event_type, computes statistics per group, cross-references exchange tier and market regime, and uses ConfidenceEngine for confidence scoring.",
     "Follow the pattern from similarity.py and confidence.py: module-level logger = get_logger(module='event_impact'), class with __init__ that logs initialization, main compute method with full type hints and docstrings.",
@@ -28,5 +28,5 @@
     "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All three files created and pass AST validation. No LLM imports detected. Followed patterns from confidence.py and similarity.py. Used statistics.mean/median/stdev from stdlib. Log2 confidence scaling matches ConfidenceEngine._compute_sample_size_factor exactly. Tests cover all acceptance criteria including edge cases."
 }

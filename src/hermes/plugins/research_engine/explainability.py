@@ -205,6 +205,14 @@ class ExplanationBuilder:
         # Data quality based on sample size confidence
         data_quality = self._compute_data_quality_from_sample(sample_size)
 
+        # Confidence combines data quality with outcome certainty.
+        # Outcome certainty: how dominant the leading outcome is
+        # (1.0 when one outcome has 100%, lower for even splits).
+        outcome_certainty = self._compute_outcome_certainty(
+            probability_distribution
+        )
+        confidence = data_quality * outcome_certainty
+
         # Summary of top similar events
         summary = self._build_similar_events_summary(similar_events)
 
@@ -218,7 +226,7 @@ class ExplanationBuilder:
 
         return Explanation(
             conclusion=conclusion,
-            confidence=data_quality,
+            confidence=confidence,
             supporting_evidence=supporting,
             counter_evidence=counter,
             risk_factors=risk_factors,
@@ -651,9 +659,17 @@ class ExplanationBuilder:
         if confidence_assessment is not None:
             composite_confidence = confidence_assessment.confidence
         elif explanations:
-            composite_confidence = sum(
-                e.confidence for e in explanations
-            ) / len(explanations)
+            # Weight each engine's confidence by its data_quality so
+            # low-sample engines do not dominate the composite.
+            total_weight = sum(e.data_quality for e in explanations)
+            if total_weight > 0:
+                composite_confidence = sum(
+                    e.confidence * e.data_quality for e in explanations
+                ) / total_weight
+            else:
+                composite_confidence = sum(
+                    e.confidence for e in explanations
+                ) / len(explanations)
         else:
             composite_confidence = 0.0
 
@@ -749,6 +765,40 @@ class ExplanationBuilder:
         if sample_size <= 0:
             return 0.0
         return min(1.0, math.log2(sample_size + 1) / math.log2(100))
+
+    @staticmethod
+    def _compute_outcome_certainty(
+        distribution: ProbabilityDistribution,
+    ) -> float:
+        """Compute how certain the outcome distribution is.
+
+        Returns a value between 0.0 and 1.0 reflecting how dominant
+        the leading outcome is. A 100/0/0 split yields 1.0, while a
+        33.3/33.3/33.3 split yields ~0.33 (the minimum).
+
+        Formula: max(pcts) / 100 scaled so that a perfectly even
+        three-way split (33.3%) maps to a low value and a single
+        dominant outcome (100%) maps to 1.0.
+
+        Specifically: certainty = (max_pct - 33.33) / (100 - 33.33)
+        clamped to [0, 1]. This maps 33.3% -> 0, 100% -> 1 linearly.
+
+        Args:
+            distribution: Probability distribution of outcomes.
+
+        Returns:
+            Outcome certainty between 0.0 and 1.0.
+        """
+        max_pct = max(
+            distribution.pump_pct,
+            distribution.dump_pct,
+            distribution.neutral_pct,
+        )
+        # Even 3-way split is 33.33%; perfectly dominant is 100%
+        min_threshold = 100.0 / 3.0
+        if max_pct <= min_threshold:
+            return 0.0
+        return min(1.0, (max_pct - min_threshold) / (100.0 - min_threshold))
 
     @staticmethod
     def _build_similar_events_summary(

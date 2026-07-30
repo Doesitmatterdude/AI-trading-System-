@@ -583,6 +583,120 @@ class TestIntegrationFlow:
         assert export["final_recommendation"] == "BUY"
 
 
+class TestInMemoryBackendDuplicateHandling:
+    """Test InMemoryBackend handles duplicate decision_id correctly."""
+
+    def test_duplicate_id_replaces_in_place(self) -> None:
+        """Storing a duplicate ID should replace the existing record."""
+        backend = InMemoryBackend()
+        record1 = _make_decision(decision_id="dup-1", recommendation="WAIT")
+        record2 = _make_decision(decision_id="dup-1", recommendation="BUY")
+        backend.store(record1)
+        backend.store(record2)
+        # get returns the latest
+        retrieved = backend.get("dup-1")
+        assert retrieved is not None
+        assert retrieved.final_recommendation == "BUY"
+        # get_all should contain only one entry with this id
+        all_records = backend.get_all()
+        ids = [r.decision_id for r in all_records]
+        assert ids.count("dup-1") == 1
+
+    def test_duplicate_does_not_grow_list(self) -> None:
+        """Replacing should not append a second entry."""
+        backend = InMemoryBackend()
+        backend.store(_make_decision(decision_id="x"))
+        backend.store(_make_decision(decision_id="y"))
+        backend.store(_make_decision(decision_id="x"))  # replace
+        assert len(backend.get_all()) == 2
+
+
+class TestOutcomeReturnPctField:
+    """Test that outcome_return_pct is stored as a typed float."""
+
+    def test_outcome_return_pct_default_none(self) -> None:
+        """DecisionRecord should default outcome_return_pct to None."""
+        record = _make_decision()
+        assert record.outcome_return_pct is None
+
+    def test_record_outcome_stores_typed_return(self) -> None:
+        """record_outcome should set outcome_return_pct on the record."""
+        trail = AuditTrail()
+        trail.record_decision(_make_decision(decision_id="d1"))
+        trail.record_outcome("d1", "pump", 12.5)
+        record = trail.get_decision("d1")
+        assert record is not None
+        assert record.outcome_return_pct == pytest.approx(12.5)
+
+    def test_accuracy_report_uses_typed_field(self) -> None:
+        """Win rate should work with typed field, not string parsing."""
+        trail = AuditTrail()
+        trail.record_decision(_make_decision(
+            decision_id="d1", recommendation="BUY"
+        ))
+        trail.record_outcome("d1", "pump", 5.0)
+        report = trail.get_accuracy_report()
+        assert report["win_rate"] == 100.0
+
+
+class TestExportForReplayCompleteness:
+    """Test that export_for_replay includes all decision context."""
+
+    def test_export_includes_market_context(self) -> None:
+        """Export should include market_context."""
+        trail = AuditTrail()
+        trail.record_decision(_make_decision(decision_id="d1"))
+        export = trail.export_for_replay("d1")
+        assert "market_context" in export
+        assert "btc_price" in export["market_context"]
+        assert "volatility" in export["market_context"]
+
+    def test_export_includes_impact_profile(self) -> None:
+        """Export should include impact_profile."""
+        trail = AuditTrail()
+        trail.record_decision(_make_decision(decision_id="d1"))
+        export = trail.export_for_replay("d1")
+        assert "impact_profile" in export
+        assert export["impact_profile"] is not None
+        assert export["impact_profile"]["sample_size"] == 50
+
+    def test_export_includes_correlation_results(self) -> None:
+        """Export should include correlation_results."""
+        trail = AuditTrail()
+        trail.record_decision(_make_decision(decision_id="d1"))
+        export = trail.export_for_replay("d1")
+        assert "correlation_results" in export
+        assert len(export["correlation_results"]) == 1
+        assert export["correlation_results"][0]["confidence"] == 0.75
+
+    def test_export_includes_confidence_assessment(self) -> None:
+        """Export should include confidence_assessment."""
+        trail = AuditTrail()
+        trail.record_decision(_make_decision(decision_id="d1"))
+        export = trail.export_for_replay("d1")
+        assert "confidence_assessment" in export
+        assert export["confidence_assessment"] is not None
+        assert export["confidence_assessment"]["confidence"] == 0.82
+
+    def test_export_includes_explanation(self) -> None:
+        """Export should include the structured explanation."""
+        trail = AuditTrail()
+        trail.record_decision(_make_decision(decision_id="d1"))
+        export = trail.export_for_replay("d1")
+        assert "explanation" in export
+        assert export["explanation"] is not None
+        assert export["explanation"]["conclusion"] == "Strong buy signal"
+        assert len(export["explanation"]["supporting_evidence"]) == 1
+
+    def test_export_includes_outcome_return_pct(self) -> None:
+        """Export should include outcome_return_pct."""
+        trail = AuditTrail()
+        trail.record_decision(_make_decision(decision_id="d1"))
+        trail.record_outcome("d1", "pump", 7.5)
+        export = trail.export_for_replay("d1")
+        assert export["outcome_return_pct"] == pytest.approx(7.5)
+
+
 class TestNoLLMCalls:
     """Verify no LLM/AI imports or calls exist in audit module."""
 

@@ -591,6 +591,122 @@ class TestDominantOutcome:
         assert result in ("pump", "dump", "neutral")
 
 
+class TestSimilarityConfidenceOutcomeCertainty:
+    """Test that similarity confidence reflects outcome certainty."""
+
+    def test_high_certainty_high_confidence(self) -> None:
+        """100% dominant outcome with large sample should give high confidence."""
+        builder = ExplanationBuilder()
+        distribution = ProbabilityDistribution(
+            pump_pct=100.0, dump_pct=0.0, neutral_pct=0.0,
+            average_return=10.0, sample_size=100,
+        )
+        result = builder.build_similarity_explanation([], distribution)
+        # data_quality ~1.0, outcome_certainty = 1.0
+        assert result.confidence == pytest.approx(1.0, abs=0.01)
+
+    def test_even_split_low_confidence(self) -> None:
+        """33/33/33 split should give low confidence regardless of sample size."""
+        builder = ExplanationBuilder()
+        distribution = ProbabilityDistribution(
+            pump_pct=33.33, dump_pct=33.33, neutral_pct=33.34,
+            average_return=0.0, sample_size=100,
+        )
+        result = builder.build_similarity_explanation([], distribution)
+        # data_quality ~1.0, but outcome_certainty ~0.0
+        assert result.confidence < 0.02
+
+    def test_moderate_certainty(self) -> None:
+        """66/17/17 split should give moderate confidence."""
+        builder = ExplanationBuilder()
+        distribution = ProbabilityDistribution(
+            pump_pct=66.7, dump_pct=16.65, neutral_pct=16.65,
+            average_return=5.0, sample_size=100,
+        )
+        result = builder.build_similarity_explanation([], distribution)
+        # data_quality ~1.0, outcome_certainty = (66.7 - 33.33) / (100 - 33.33) ~ 0.5
+        assert 0.4 < result.confidence < 0.6
+
+
+class TestCompositeConfidenceWeighting:
+    """Test that composite confidence weights by data_quality."""
+
+    def test_weighted_over_naive_mean(self) -> None:
+        """High-quality engine should dominate over low-quality engine."""
+        builder = ExplanationBuilder()
+        # Similarity with small sample (low data_quality) but confident
+        similar_events = [
+            SimilarEvent(event_id="e1", similarity_score=0.9, outcome="pump"),
+        ]
+        dist = ProbabilityDistribution(
+            pump_pct=100.0, dump_pct=0.0, neutral_pct=0.0,
+            average_return=10.0, sample_size=2,
+        )
+        # Regime with high confidence
+        regime = RegimeClassification(
+            regime=MarketRegime.BULL,
+            confidence=0.9,
+            evidence=["BTC up 20%"],
+        )
+        result = builder.build_composite_explanation(
+            similar_events=similar_events,
+            probability_distribution=dist,
+            regime_classification=regime,
+        )
+        # Regime has data_quality=0.9, similarity has data_quality ~0.24
+        # Weighted should be closer to regime confidence (0.9) than naive mean
+        # Naive mean would be roughly (sim_conf + 0.9)/2
+        assert result.confidence > 0.7
+
+    def test_confidence_assessment_overrides(self) -> None:
+        """When ConfidenceAssessment provided, it should override weighting."""
+        builder = ExplanationBuilder()
+        regime = RegimeClassification(
+            regime=MarketRegime.BEAR,
+            confidence=0.3,
+            evidence=["BTC down"],
+        )
+        ca = ConfidenceAssessment(
+            confidence=0.95,
+            evidence=["high freshness"],
+            freshness=0.99,
+            source_quality=0.95,
+            uncertainty=0.05,
+        )
+        result = builder.build_composite_explanation(
+            regime_classification=regime,
+            confidence_assessment=ca,
+        )
+        assert result.confidence == pytest.approx(0.95)
+
+
+class TestOutcomeCertaintyComputation:
+    """Test the _compute_outcome_certainty static method."""
+
+    def test_perfectly_dominant(self) -> None:
+        """100/0/0 should give certainty of 1.0."""
+        builder = ExplanationBuilder()
+        dist = ProbabilityDistribution(pump_pct=100.0, dump_pct=0.0, neutral_pct=0.0)
+        assert builder._compute_outcome_certainty(dist) == pytest.approx(1.0)
+
+    def test_even_split(self) -> None:
+        """33.33/33.33/33.33 should give certainty of 0.0."""
+        builder = ExplanationBuilder()
+        dist = ProbabilityDistribution(
+            pump_pct=33.33, dump_pct=33.33, neutral_pct=33.34
+        )
+        assert builder._compute_outcome_certainty(dist) == pytest.approx(0.0, abs=0.01)
+
+    def test_two_thirds_dominant(self) -> None:
+        """66.67/16.67/16.67 gives certainty ~0.5."""
+        builder = ExplanationBuilder()
+        dist = ProbabilityDistribution(
+            pump_pct=66.67, dump_pct=16.67, neutral_pct=16.66
+        )
+        expected = (66.67 - 100.0 / 3.0) / (100.0 - 100.0 / 3.0)
+        assert builder._compute_outcome_certainty(dist) == pytest.approx(expected, abs=0.01)
+
+
 class TestNoLLMCalls:
     """Verify no LLM/AI imports or calls exist in the module."""
 

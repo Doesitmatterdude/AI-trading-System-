@@ -62,7 +62,8 @@ class DecisionRecord:
         explanation: Structured explanation from ExplainabilityEngine.
         final_recommendation: The recommendation ("BUY", "WAIT", "AVOID").
         final_confidence: Confidence in the recommendation (0.0 to 1.0).
-        outcome: Actual outcome (filled later when known).
+        outcome: Actual outcome description (filled later when known).
+        outcome_return_pct: Typed return percentage for the outcome.
         outcome_measured_at: When the outcome was measured.
     """
 
@@ -80,6 +81,7 @@ class DecisionRecord:
     final_recommendation: str = "WAIT"
     final_confidence: float = 0.0
     outcome: str | None = None
+    outcome_return_pct: float | None = None
     outcome_measured_at: datetime | None = None
 
 
@@ -139,7 +141,8 @@ class StorageBackend(ABC):
 
     @abstractmethod
     def update_outcome(
-        self, decision_id: str, outcome: str, outcome_measured_at: datetime
+        self, decision_id: str, outcome: str, outcome_measured_at: datetime,
+        outcome_return_pct: float | None = None,
     ) -> bool:
         """Update the outcome for a decision record.
 
@@ -147,6 +150,7 @@ class StorageBackend(ABC):
             decision_id: The decision to update.
             outcome: The observed outcome.
             outcome_measured_at: When the outcome was measured.
+            outcome_return_pct: The typed return percentage.
 
         Returns:
             True if the record was found and updated, False otherwise.
@@ -176,11 +180,18 @@ class InMemoryBackend(StorageBackend):
     def store(self, record: DecisionRecord) -> None:
         """Store a decision record in memory.
 
+        If a record with the same decision_id already exists, it is
+        replaced in-place to prevent index corruption.
+
         Args:
             record: The decision record to store.
         """
-        self._index[record.decision_id] = len(self._records)
-        self._records.append(record)
+        existing_idx = self._index.get(record.decision_id)
+        if existing_idx is not None:
+            self._records[existing_idx] = record
+        else:
+            self._index[record.decision_id] = len(self._records)
+            self._records.append(record)
 
     def get(self, decision_id: str) -> DecisionRecord | None:
         """Retrieve a decision record by ID.
@@ -232,7 +243,8 @@ class InMemoryBackend(StorageBackend):
         ]
 
     def update_outcome(
-        self, decision_id: str, outcome: str, outcome_measured_at: datetime
+        self, decision_id: str, outcome: str, outcome_measured_at: datetime,
+        outcome_return_pct: float | None = None,
     ) -> bool:
         """Update the outcome for a decision record.
 
@@ -240,6 +252,7 @@ class InMemoryBackend(StorageBackend):
             decision_id: The decision to update.
             outcome: The observed outcome.
             outcome_measured_at: When the outcome was measured.
+            outcome_return_pct: The typed return percentage.
 
         Returns:
             True if the record was found and updated, False otherwise.
@@ -248,6 +261,7 @@ class InMemoryBackend(StorageBackend):
         if idx is None:
             return False
         self._records[idx].outcome = outcome
+        self._records[idx].outcome_return_pct = outcome_return_pct
         self._records[idx].outcome_measured_at = outcome_measured_at
         return True
 
@@ -369,7 +383,9 @@ class AuditTrail:
         """
         outcome_str = f"{outcome} ({return_pct:+.2f}%)"
         now = datetime.now(UTC)
-        updated = self._backend.update_outcome(decision_id, outcome_str, now)
+        updated = self._backend.update_outcome(
+            decision_id, outcome_str, now, outcome_return_pct=return_pct
+        )
         if updated:
             logger.info(
                 "outcome_recorded",
@@ -420,8 +436,10 @@ class AuditTrail:
         buy_with_outcome = [r for r in buy_records if r.outcome is not None]
         wins = 0
         for record in buy_with_outcome:
-            # Parse return from outcome string format: "outcome (+X.XX%)"
-            return_pct = self._parse_return_from_outcome(record.outcome)
+            # Use typed return_pct field directly; fall back to string parse
+            return_pct = record.outcome_return_pct
+            if return_pct is None:
+                return_pct = self._parse_return_from_outcome(record.outcome)
             if return_pct is not None and return_pct > 0:
                 wins += 1
 
@@ -483,6 +501,11 @@ class AuditTrail:
                 "sector": record.input_features.sector,
                 "blockchain": record.input_features.blockchain,
             },
+            "market_context": {
+                "snapshot_time": record.market_context.snapshot_time.isoformat(),
+                "btc_price": str(record.market_context.btc_price),
+                "volatility": str(record.market_context.volatility),
+            },
             "regime_at_decision": record.regime_at_decision.value,
             "similar_events": [
                 {
@@ -492,9 +515,31 @@ class AuditTrail:
                 }
                 for se in record.similar_events
             ],
+            "impact_profile": self._serialize_impact_profile(
+                record.impact_profile
+            ),
+            "correlation_results": [
+                {
+                    "factors": cr.factors,
+                    "sample_size": cr.sample_size,
+                    "avg_return": cr.avg_return,
+                    "win_rate": cr.win_rate,
+                    "baseline_avg_return": cr.baseline_avg_return,
+                    "baseline_win_rate": cr.baseline_win_rate,
+                    "lift": cr.lift,
+                    "statistical_significance": cr.statistical_significance,
+                    "confidence": cr.confidence,
+                }
+                for cr in record.correlation_results
+            ],
+            "confidence_assessment": self._serialize_confidence_assessment(
+                record.confidence_assessment
+            ),
+            "explanation": self._serialize_explanation(record.explanation),
             "final_recommendation": record.final_recommendation,
             "final_confidence": record.final_confidence,
             "outcome": record.outcome,
+            "outcome_return_pct": record.outcome_return_pct,
             "outcome_measured_at": (
                 record.outcome_measured_at.isoformat()
                 if record.outcome_measured_at
@@ -504,6 +549,105 @@ class AuditTrail:
 
         logger.debug("decision_exported", decision_id=decision_id)
         return export
+
+    @staticmethod
+    def _serialize_impact_profile(
+        profile: EventImpactProfile | None,
+    ) -> dict[str, Any] | None:
+        """Serialize an EventImpactProfile to a dictionary.
+
+        Args:
+            profile: The impact profile to serialize.
+
+        Returns:
+            Serializable dictionary, or None if profile is None.
+        """
+        if profile is None:
+            return None
+        return {
+            "event_type": profile.event_type.value
+            if hasattr(profile.event_type, "value")
+            else str(profile.event_type),
+            "sample_size": profile.sample_size,
+            "avg_return_1h": profile.avg_return_1h,
+            "avg_return_4h": profile.avg_return_4h,
+            "avg_return_24h": profile.avg_return_24h,
+            "avg_return_7d": profile.avg_return_7d,
+            "median_return_24h": profile.median_return_24h,
+            "std_dev_24h": profile.std_dev_24h,
+            "win_rate_24h": profile.win_rate_24h,
+            "max_impact": profile.max_impact,
+            "min_impact": profile.min_impact,
+            "confidence": profile.confidence,
+            "impact_by_tier": profile.impact_by_tier,
+            "impact_by_regime": profile.impact_by_regime,
+        }
+
+    @staticmethod
+    def _serialize_confidence_assessment(
+        assessment: ConfidenceAssessment | None,
+    ) -> dict[str, Any] | None:
+        """Serialize a ConfidenceAssessment to a dictionary.
+
+        Args:
+            assessment: The confidence assessment to serialize.
+
+        Returns:
+            Serializable dictionary, or None if assessment is None.
+        """
+        if assessment is None:
+            return None
+        return {
+            "confidence": assessment.confidence,
+            "evidence": assessment.evidence,
+            "freshness": assessment.freshness,
+            "source_quality": assessment.source_quality,
+            "uncertainty": assessment.uncertainty,
+        }
+
+    @staticmethod
+    def _serialize_explanation(
+        explanation: Explanation | None,
+    ) -> dict[str, Any] | None:
+        """Serialize an Explanation to a dictionary.
+
+        Args:
+            explanation: The explanation to serialize.
+
+        Returns:
+            Serializable dictionary, or None if explanation is None.
+        """
+        if explanation is None:
+            return None
+        return {
+            "conclusion": explanation.conclusion,
+            "confidence": explanation.confidence,
+            "supporting_evidence": [
+                {
+                    "factor": e.factor,
+                    "value": e.value,
+                    "weight": e.weight,
+                    "direction": e.direction,
+                    "source": e.source,
+                }
+                for e in explanation.supporting_evidence
+            ],
+            "counter_evidence": [
+                {
+                    "factor": e.factor,
+                    "value": e.value,
+                    "weight": e.weight,
+                    "direction": e.direction,
+                    "source": e.source,
+                }
+                for e in explanation.counter_evidence
+            ],
+            "risk_factors": explanation.risk_factors,
+            "assumptions": explanation.assumptions,
+            "data_quality": explanation.data_quality,
+            "sample_size": explanation.sample_size,
+            "similar_events_summary": explanation.similar_events_summary,
+        }
 
     @staticmethod
     def _parse_return_from_outcome(outcome: str | None) -> float | None:

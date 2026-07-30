@@ -1,0 +1,40 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Implement Explainability Engine (src/hermes/plugins/research_engine/explainability.py), Decision Audit Trail (src/hermes/plugins/research_engine/audit.py), comprehensive tests for both, and ADR documents (ADR-012, ADR-013).",
+  "status": "completed",
+  "steps": [
+    "Create src/hermes/plugins/research_engine/explainability.py with: Evidence dataclass (factor, value, weight, direction, source), Explanation dataclass (conclusion, confidence, supporting_evidence, counter_evidence, risk_factors, assumptions, data_quality, sample_size, similar_events_summary), ExplanationBuilder class with methods: build_similarity_explanation(similar_events, probability_distribution) -> Explanation, build_impact_explanation(impact_profile, current_event) -> Explanation, build_correlation_explanation(correlation_result) -> Explanation, build_regime_explanation(regime_classification) -> Explanation, build_composite_explanation(multiple engine outputs) -> Explanation. Use structlog via get_logger(module='explainability'). Full type hints. Docstrings. No LLM calls.",
+    "Create src/hermes/plugins/research_engine/audit.py with: DecisionRecord dataclass (decision_id UUID, timestamp datetime, event ResearchEvent, input_features FeatureVector, market_context MarketContext, regime_at_decision MarketRegime, similar_events list[SimilarEvent], impact_profile EventImpactProfile, correlation_results list[CorrelationResult], confidence_assessment ConfidenceAssessment, explanation Explanation, final_recommendation str, final_confidence float, outcome Optional[str], outcome_measured_at Optional[datetime]). AuditTrail class with storage backend abstraction (ABC StorageBackend with record/get/query methods) and InMemoryBackend implementation. Methods: record_decision, get_decision, get_decisions_for_event, get_decisions_in_range, record_outcome, get_accuracy_report, export_for_replay. Use structlog. Full types. No LLM.",
+    "Create tests/plugins/test_explainability_engine.py with: unit tests for each build_* method with realistic mock data, edge cases (empty similar events, no counter evidence, missing data, zero sample size), integration test showing event->engines->explanation flow, test verifying no LLM calls exist in the module (AST scan). Follow existing test patterns from test_confidence_engine.py.",
+    "Create tests/plugins/test_audit_trail.py with: unit tests for record_decision/get_decision, get_decisions_for_event, get_decisions_in_range, record_outcome, get_accuracy_report, export_for_replay. Edge cases (no decisions, decision not found, empty range). Integration test showing full flow: event->engines->explanation->audit record. Test no LLM calls in audit.py.",
+    "Create docs/adr/ADR-012-explainability-engine.md following the format of existing ADRs (Status/Context/Decision/Consequences). Document: why structured explanations over prose, Evidence dataclass design, ExplanationBuilder pattern, composite explanation strategy.",
+    "Create docs/adr/ADR-013-decision-audit-trail.md following existing ADR format. Document: why full audit trail, DecisionRecord completeness, storage backend abstraction, replay capability, accuracy tracking."
+  ],
+  "acceptance_criteria": [
+    "python3 -c \"import ast; ast.parse(open('src/hermes/plugins/research_engine/explainability.py').read())\" succeeds",
+    "python3 -c \"import ast; ast.parse(open('src/hermes/plugins/research_engine/audit.py').read())\" succeeds",
+    "python3 -c \"import ast; ast.parse(open('tests/plugins/test_explainability_engine.py').read())\" succeeds",
+    "python3 -c \"import ast; ast.parse(open('tests/plugins/test_audit_trail.py').read())\" succeeds",
+    "AST parse of all src/*.py files succeeds (no existing files broken)",
+    "pytest tests/plugins/test_explainability_engine.py passes all tests",
+    "pytest tests/plugins/test_audit_trail.py passes all tests",
+    "ruff check src/hermes/plugins/research_engine/explainability.py passes",
+    "ruff check src/hermes/plugins/research_engine/audit.py passes",
+    "ruff check tests/plugins/test_explainability_engine.py tests/plugins/test_audit_trail.py passes",
+    "mypy src/hermes/plugins/research_engine/explainability.py passes",
+    "mypy src/hermes/plugins/research_engine/audit.py passes",
+    "No existing files are modified",
+    "No LLM/AI imports or calls in explainability.py or audit.py",
+    "docs/adr/ADR-012-explainability-engine.md exists and is well-formed markdown",
+    "docs/adr/ADR-013-decision-audit-trail.md exists and is well-formed markdown"
+  ],
+  "verification": [
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "python3 -m pytest tests/plugins/test_explainability_engine.py tests/plugins/test_audit_trail.py -v",
+    "python3 -m ruff check src/hermes/plugins/research_engine/explainability.py src/hermes/plugins/research_engine/audit.py tests/plugins/test_explainability_engine.py tests/plugins/test_audit_trail.py",
+    "python3 -m mypy src/hermes/plugins/research_engine/explainability.py src/hermes/plugins/research_engine/audit.py"
+  ],
+  "blocked_reason": null,
+  "findings": "PyPI is blocked (403 via proxy). pytest/ruff/mypy are pre-installed in /root/.pyenv/versions/3.12.13/lib/python3.12/site-packages/ but require explicit PYTHONPATH. structlog and sqlalchemy are NOT installed, so a tests/plugins/conftest.py was created to mock these dependencies for test collection. All 67 tests pass, ruff clean, mypy clean, AST parse clean. No existing files modified."
+}

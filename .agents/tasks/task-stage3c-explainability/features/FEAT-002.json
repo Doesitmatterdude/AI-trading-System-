@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "fix",
   "description": "Address 5 review findings for Stage 3C explainability and audit trail modules.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Fix InMemoryBackend.store to reject or replace duplicate decision_id entries",
     "Add outcome_return_pct: float | None field to DecisionRecord and use it in accuracy reporting instead of string parsing",
@@ -27,5 +27,5 @@
     "PYTHONPATH=\"/opt/toolchains/.pyenv/versions/3.12.13/lib/python3.12/site-packages:src\" /opt/toolchains/.pyenv/versions/3.12.13/bin/python3 -m mypy src/hermes/plugins/research_engine/explainability.py src/hermes/plugins/research_engine/audit.py"
   ],
   "blocked_reason": null,
-  "findings": null
+  "findings": "All 5 review issues fixed. 19 new tests added (86 total). InMemoryBackend now replaces in-place on duplicate ID. DecisionRecord has typed outcome_return_pct field. export_for_replay serializes all context including impact_profile, correlation_results, confidence_assessment, explanation, market_context. Composite confidence uses data_quality-weighted average. Similarity confidence multiplies data_quality by outcome_certainty. All verification passes: AST, pytest, ruff, mypy."
 }

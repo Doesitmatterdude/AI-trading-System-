@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "feat",
   "description": "Implement the Correlation Engine (src/hermes/plugins/research_engine/correlation.py), its unit tests (tests/plugins/test_correlation_engine.py), and ADR (docs/adr/ADR-010-correlation-engine.md). This engine studies combinations of events and market conditions to find compound patterns, computing lift over baseline and statistical significance.",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create src/hermes/plugins/research_engine/correlation.py with: (a) CorrelationEvent dataclass (event_type: str, market_regime: str, exchange_tier: int, sector: str | None, blockchain: str | None, return_24h: float), (b) CorrelationResult dataclass with all fields from spec (factors, sample_size, avg_return, win_rate, baseline_avg_return, baseline_win_rate, lift, statistical_significance, confidence), (c) CorrelationMatrix dataclass (factor_pair: tuple[str, str], correlation_coefficient: float, sample_size: int), (d) CorrelationEngine class.",
     "Implement CorrelationEngine with __init__(min_sample_size: int = 10) and methods: (a) compute_correlation(events: list[CorrelationEvent], factors: dict[str, str]) -> CorrelationResult - filters events matching ALL factors, computes stats, compares to baseline (all events of same event_type), computes lift = ((avg_return - baseline_avg_return) / abs(baseline_avg_return)) * 100 if baseline != 0 else 0. Statistical significance = sample_size >= min_sample_size AND abs(avg_return - baseline_avg_return) > std_dev of baseline.",

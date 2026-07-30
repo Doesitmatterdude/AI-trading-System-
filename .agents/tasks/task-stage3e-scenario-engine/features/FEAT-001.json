@@ -1,0 +1,43 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Implement the Scenario Engine module at src/hermes/plugins/research_engine/scenario.py with all dataclasses (ScenarioDefinition, ScenarioResult), the ScenarioEngine class with run_scenario, run_batch_scenarios, compare_scenarios methods, and all built-in scenario template factory functions (create_listing_scenario, create_unlock_scenario, create_burn_scenario, create_mainnet_scenario). The engine filters historical events by scenario parameters, computes similarity, probability distributions, impact stats, confidence, explanations, and risk assessment using the existing sub-engines as dependencies.",
+  "status": "in_progress",
+  "steps": [
+    "Create src/hermes/plugins/research_engine/scenario.py with module docstring and NO LLM zone comment",
+    "Import dependencies: uuid, datetime, dataclasses, typing, structlog via get_logger(module='scenario_engine'), and all needed types from sibling modules (SimilarityEngine, SimilarEvent, ProbabilityDistribution from similarity; MarketRegime from regime; ConfidenceEngine from confidence; EventImpactEngine, EventImpactProfile, HistoricalOutcome from impact; CorrelationEngine, CorrelationEvent from correlation; ExplanationBuilder, Explanation from explainability; HistoricalReplayEvent from replay; EventCategory, FeatureVector from models)",
+    "Define ScenarioDefinition dataclass with all fields specified: scenario_id (str UUID), name (str), event_type (EventCategory), exchange (str|None), exchange_tier (int|None), market_regime (MarketRegime|None), sector (str|None), blockchain (str|None), token_age_days (int|None), market_cap_category (str|None), unlock_percentage (float|None), custom_filters (dict[str, str])",
+    "Define ScenarioResult dataclass with all fields: scenario (ScenarioDefinition), matching_events (int), similar_events (list[SimilarEvent]), probability_distribution (ProbabilityDistribution), avg_return_24h (float), avg_return_7d (float), win_rate (float), max_gain (float), max_loss (float), regime_context (str), confidence (float), explanation (Explanation), comparable_scenarios (list[str]), risk_assessment (str), timestamp (datetime)",
+    "Implement ScenarioEngine.__init__ accepting similarity_engine, regime_engine, confidence_engine, impact_engine, correlation_engine, explainability_builder as dependencies. Log initialization.",
+    "Implement run_scenario method: (1) filter historical events matching scenario params (event_type via event.event.event_type, exchange via event.event.source, exchange_tier via event.feature_vector.exchange_tier, regime via classifying event.market_context, sector via event.feature_vector.sector, blockchain via event.feature_vector.blockchain, market_cap_category via event.feature_vector.market_cap_category, token_age_days via event.feature_vector.days_since_launch); (2) build a synthetic FeatureVector for the scenario; (3) use similarity_engine.find_similar on filtered set; (4) compute probability_distribution; (5) compute impact stats from filtered events' actual returns (avg_return_24h, avg_return_7d, win_rate, max_gain, max_loss); (6) compute confidence via confidence_engine.compute_confidence based on sample size; (7) build explanation via explainability_builder.build_composite_explanation; (8) assess risk level; (9) return ScenarioResult",
+    "Implement _filter_historical_events helper: filter list[HistoricalReplayEvent] by ScenarioDefinition. Check event_type match. If exchange is specified, filter to that exchange or same tier. If regime is specified, filter events during that regime (use regime_engine.classify on event.market_context). If sector/blockchain/market_cap_category specified, filter on feature_vector fields. If token_age_days specified, filter within +/-30% range. Apply custom_filters against feature_vector attributes.",
+    "Implement _build_scenario_feature_vector helper: create a synthetic FeatureVector from ScenarioDefinition for similarity comparison",
+    "Implement _compute_impact_stats helper: given filtered events, compute avg_return_24h, avg_return_7d, win_rate (% with positive 24h return), max_gain, max_loss from actual_return_pct values",
+    "Implement _assess_risk helper with exact logic: 'extreme' if max_loss <= -50 OR dump_pct >= 60; 'high' if max_loss <= -30 OR dump_pct >= 40; 'medium' if max_loss <= -15 OR dump_pct >= 20 (note: invert the > -15 from spec - the correct interpretation is absolute loss exceeds 15%); 'low' otherwise. Evaluate from most severe to least severe.",
+    "Implement run_batch_scenarios: iterate over scenarios list, call run_scenario for each, return list of ScenarioResult",
+    "Implement compare_scenarios: given list[ScenarioResult], return dict with rankings: 'highest_win_rate' (scenario name), 'best_risk_reward' (name with best avg_return_24h / abs(max_loss) ratio), 'most_evidence' (name with most matching_events), 'confidence_weighted_ranking' (list of tuples sorted by confidence * avg_return_24h descending), 'side_by_side' (list of dicts with key stats for each scenario)",
+    "Implement four factory functions as module-level functions: create_listing_scenario(exchange, sector, regime) -> ScenarioDefinition; create_unlock_scenario(unlock_pct, investor_type, regime) -> ScenarioDefinition; create_burn_scenario(burn_pct, regime) -> ScenarioDefinition; create_mainnet_scenario(blockchain, regime) -> ScenarioDefinition. Each creates a properly configured ScenarioDefinition with a UUID and sensible name."
+  ],
+  "acceptance_criteria": [
+    "src/hermes/plugins/research_engine/scenario.py exists and passes AST parsing",
+    "ScenarioDefinition has all specified fields with correct types",
+    "ScenarioResult has all specified fields with correct types",
+    "ScenarioEngine accepts all 6 engine dependencies",
+    "run_scenario returns a complete ScenarioResult",
+    "run_batch_scenarios processes multiple scenarios",
+    "compare_scenarios produces side-by-side comparison dict",
+    "All 4 factory functions return valid ScenarioDefinition instances",
+    "Risk assessment implements the 4-level logic correctly",
+    "No LLM imports or calls in the module",
+    "Full type hints on all public methods",
+    "structlog logging at appropriate points"
+  ],
+  "verification": [
+    "python3 -c \"import ast; ast.parse(open('src/hermes/plugins/research_engine/scenario.py').read()); print('AST OK')\"",
+    "python3 -c \"import ast; tree = ast.parse(open('src/hermes/plugins/research_engine/scenario.py').read()); imports = [n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]; assert 'openai' not in imports and 'anthropic' not in imports and 'langchain' not in imports; print('No LLM imports')\"",
+    "ruff check src/hermes/plugins/research_engine/scenario.py || true",
+    "mypy src/hermes/plugins/research_engine/scenario.py || true"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

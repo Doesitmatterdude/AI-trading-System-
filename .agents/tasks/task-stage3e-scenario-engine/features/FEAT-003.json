@@ -1,0 +1,26 @@
+{
+  "id": "FEAT-003",
+  "type": "docs",
+  "description": "Create ADR-015 documenting the Scenario Engine design decisions at docs/adr/ADR-015-scenario-engine.md. Follow the format of existing ADRs (e.g., ADR-014-replay-engine.md).",
+  "status": "pending",
+  "steps": [
+    "Create docs/adr/ADR-015-scenario-engine.md following the structure: Status (Accepted), Context, Decision, sections covering: why 'what if?' simulation is valuable, how scenarios are matched against historical data (filtering + similarity scoring), how confidence degrades with fewer matches (log2 sample-size scaling), how risk is assessed (4-level thresholds), and Future section on user-defined custom scenarios via API",
+    "Include concrete examples of scenario questions (Binance listing, token unlock during bear market, mainnet launch) to illustrate the engine's purpose",
+    "Reference the integration points with existing engines (SimilarityEngine, RegimeEngine, ConfidenceEngine, ImpactEngine, CorrelationEngine, ExplainabilityEngine)",
+    "Document the deterministic nature (NO LLM zone) and explain why this is important for reproducibility"
+  ],
+  "acceptance_criteria": [
+    "docs/adr/ADR-015-scenario-engine.md exists",
+    "Document covers all 5 required topics: value of what-if simulation, matching methodology, confidence degradation, risk assessment, future custom scenarios",
+    "Follows same markdown structure as existing ADRs",
+    "References concrete engine integration points"
+  ],
+  "verification": [
+    "test -f docs/adr/ADR-015-scenario-engine.md && echo 'ADR exists'",
+    "grep -c 'what if\\|What if\\|what-if' docs/adr/ADR-015-scenario-engine.md | grep -v '^0$' && echo 'Covers what-if value'",
+    "grep -c 'confidence' docs/adr/ADR-015-scenario-engine.md | grep -v '^0$' && echo 'Covers confidence'",
+    "grep -c 'risk' docs/adr/ADR-015-scenario-engine.md | grep -v '^0$' && echo 'Covers risk'"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

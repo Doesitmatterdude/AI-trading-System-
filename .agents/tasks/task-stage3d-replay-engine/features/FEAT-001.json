@@ -2,7 +2,7 @@
   "id": "FEAT-001",
   "type": "feat",
   "description": "Implement the Replay Engine module at src/hermes/plugins/research_engine/replay.py. Contains ReplayConfig, ReplayResult, HistoricalReplayEvent dataclasses and the ReplayEngine class with run_replay, replay_single_event, compute_replay_metrics, and compare_with_baseline methods.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create src/hermes/plugins/research_engine/replay.py",
     "Define ReplayConfig dataclass with fields: start_date, end_date, event_types (list[EventCategory]), exchanges (list[str]), min_confidence (float, default 0.0), decision_threshold (float, default 0.6), batch_size (int, default 100)",
@@ -37,5 +37,5 @@
     "python3 -m pytest tests/plugins/test_replay_engine.py -v (after FEAT-002)"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All acceptance criteria verified via AST validation. File has 4 classes (ReplayConfig, HistoricalReplayEvent, ReplayResult, ReplayEngine), 2 async methods (run_replay, replay_single_event), correct logger, no LLM imports, all 9 metrics, 3 baselines, look-ahead bias prevention via filtered[:idx]. Used heredoc via bash to write the file due to size constraints."
 }

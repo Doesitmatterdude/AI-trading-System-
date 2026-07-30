@@ -1,0 +1,7 @@
+{
+  "task_id": "task-stage3a-research-core",
+  "task_description": "Implement Stage 3A Research Core for Hermes Crypto Intelligence Platform: Metrics Registry, Market Regime Engine, Confidence Engine, Similarity Engine, and Research Notebook Engine. All components are deterministic Python with NO LLM calls.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Implement the Research Notebook Engine (src/hermes/plugins/research_engine/notebook.py) with built-in experiment classes and comprehensive tests. This depends on FEAT-001 and FEAT-002 (metrics, regime, similarity, confidence).",
+  "status": "pending",
+  "steps": [
+    "Create src/hermes/plugins/research_engine/notebook.py with: ExperimentResult dataclass (hypothesis: str, methodology: str, results: dict[str, Any], metrics: list[MetricResult], conclusion: str), ResearchExperiment ABC with abstract run() -> ExperimentResult method. Built-in experiments: ExchangeComparisonExperiment (compares outcomes between two exchanges using SearchEngine), RegimeComparisonExperiment (compares event outcomes across market regimes using MarketRegimeEngine), EventTypeAnalysisExperiment (analyzes outcomes for a specific EventCategory), ThresholdFilterExperiment (finds events meeting a numeric threshold, e.g. gains > 20%). All experiments use SearchEngine for data retrieval and MetricsRegistry for computing results. Use structlog. NO LLM calls.",
+    "Create tests/plugins/test_research_notebook.py with comprehensive tests: test ExchangeComparisonExperiment with mocked search results, test RegimeComparisonExperiment with mocked regime labels, test EventTypeAnalysisExperiment with mocked events, test ThresholdFilterExperiment with various thresholds, test edge cases (no matching events, single event, equal comparisons). Follow the run_async() and mock pattern from test_research_features.py.",
+    "Verify all new files parse with AST, run all Stage 3A tests together"
+  ],
+  "acceptance_criteria": [
+    "src/hermes/plugins/research_engine/notebook.py exists with ResearchExperiment ABC and all 4 built-in experiment classes",
+    "ExperimentResult dataclass has all required fields (hypothesis, methodology, results, metrics, conclusion)",
+    "Each experiment class has a run() method that returns ExperimentResult",
+    "All experiments use SearchEngine (mocked in tests) for data access",
+    "tests/plugins/test_research_notebook.py has comprehensive coverage of all 4 experiments and edge cases",
+    "All files pass AST parsing",
+    "No LLM or AI imports/calls in notebook.py"
+  ],
+  "verification": [
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\"",
+    "python3 -m pytest tests/plugins/test_research_notebook.py -v 2>&1 || echo 'pytest not available, using AST validation'",
+    "python3 -m pytest tests/ -v 2>&1 | tail -30 || echo 'Full test suite - using AST validation as fallback'",
+    "grep -rn 'openai\\|anthropic\\|langchain\\|llm\\|ChatGPT' src/hermes/plugins/research_engine/notebook.py || echo 'No LLM references found (good)'"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

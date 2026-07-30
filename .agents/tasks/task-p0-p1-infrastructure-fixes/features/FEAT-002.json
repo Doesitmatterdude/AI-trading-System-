@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "fix",
   "description": "Implement all P0 infrastructure fixes: config caching, database connection singleton, structured logging, replace asserts, content validation, persistent collector state, parallel exchange collection, and Alembic migration setup.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "STEP 1 - Cache configuration (src/hermes/core/config.py): Add @lru_cache decorator to get_settings() so it returns a singleton. Import functools.lru_cache. The current implementation creates a new Settings() instance on every call which parses .env each time.",
 
@@ -51,5 +51,5 @@
     "grep -c 'validate_content' src/hermes/plugins/research_engine/validation.py returns 1 or more"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All 10 steps completed successfully. Key implementation details: (1) Config uses functools.lru_cache(maxsize=1) for singleton. (2) Database session uses module-level _engine/_session_factory globals with get_engine()/get_session_factory()/dispose_engine(). (3) Structured logging uses structlog with JSON/console renderer switch. (4) All 8 assert statements replaced with RuntimeError raises. (5) ContentValidationResult dataclass added with validate_content() comparing title, event_date, description, token_symbol fields. (6) Detector persistence uses json.dumps/loads with ISO timestamps, save_state called after every detect_changes_for_exchange. (7) Parallel scheduler uses asyncio.Semaphore + asyncio.gather with _collect_exchange() method. (8) Alembic migration baseline covers all 12 original tables. All AST validations pass."
 }

@@ -1,0 +1,40 @@
+{
+  "id": "FEAT-001",
+  "type": "docs",
+  "description": "Create the comprehensive Architecture Document for Stage 2.5 Historical Research Engine. This document covers: database schema with ER diagram, folder structure, plugin design, backfill strategy, validation strategy, feature engineering plan, GitHub milestones, and development tasks. This is the planning deliverable requested before any coding begins.",
+  "status": "completed",
+  "steps": [
+    "Create docs/STAGE_2_5_ARCHITECTURE.md with the following sections:",
+    "1. Executive Summary - Mission statement (proprietary intelligence database, NO LLM, deterministic Python only)",
+    "2. Database Schema - All 14 tables with columns exactly matching the spec: historical_events, historical_listings, historical_delistings, historical_unlocks, historical_burns, historical_mainnets, historical_partnerships, historical_governance, historical_price_snapshots, historical_volume_snapshots, historical_market_snapshots, historical_event_features, historical_event_labels, historical_backfill_status. Every table has: UUID (primary key), created_at, updated_at, source, confidence, validation_status.",
+    "3. ER Diagram - Text-based (ASCII/mermaid) entity relationship diagram showing all table relationships",
+    "4. Folder Structure - src/hermes/plugins/research_engine/ with subdirectories for collectors, validators, features, search, backfill, models, market_snapshot",
+    "5. Plugin Design - How ResearchEnginePlugin extends HermesPlugin, component interaction diagram",
+    "6. Backfill Strategy - Resumable backfill with progress tracking, deduplication, automatic resume on interruption",
+    "7. Validation Strategy - Cross-source validation, confidence scoring, conflict resolution (never overwrite, keep version history)",
+    "8. Feature Engineering Plan - All deterministic features listed: days_since_launch, market_cap_category, fdv_ratio, liquidity_score, exchange_tier, btc_trend, volume_change, volatility, event_type, sector, blockchain, community_score, developer_activity",
+    "9. Search Engine Design - Fast index for queries like: all Binance listings, all burns, listings with >30% first-day gains, sector filtering, market condition filtering",
+    "10. Supported Exchanges - All 11: Binance, Bitget, KuCoin, Bybit, OKX, Gate.io, MEXC, Bithumb, Upbit, Coinbase, Kraken",
+    "11. Data Sources - Priority order: Official Exchange APIs, RSS feeds, announcement pages, CCXT, CoinGecko, GitHub Releases, Playwright, BeautifulSoup, feedparser",
+    "12. Market Snapshot Specification - All fields: BTC Price, ETH Price, Total Market Cap, BTC Dominance, Fear & Greed, Funding Rates, Open Interest, Stablecoin Market Cap, Average Funding, Volatility, Volume, BTC/ETH/Altcoin Trend",
+    "13. GitHub Milestones and Development Tasks breakdown",
+    "14. Future Compatibility - Stage 3 (Research Engine & Backtesting) and Stage 4 (AI Decision Engine) consumption without schema changes"
+  ],
+  "acceptance_criteria": [
+    "docs/STAGE_2_5_ARCHITECTURE.md exists and is comprehensive (>500 lines)",
+    "All 14 database tables are documented with column definitions",
+    "ER diagram shows relationships between tables",
+    "All 11 supported exchanges are listed",
+    "Market snapshot fields are fully documented",
+    "Feature engineering formulas are specified",
+    "Backfill strategy covers resumability and deduplication",
+    "Validation strategy covers cross-source verification and confidence scoring",
+    "NO LLM constraint is clearly documented throughout"
+  ],
+  "verification": [
+    "Run: test -f docs/STAGE_2_5_ARCHITECTURE.md && echo PASS || echo FAIL",
+    "Run: wc -l docs/STAGE_2_5_ARCHITECTURE.md to confirm >500 lines"
+  ],
+  "blocked_reason": null,
+  "findings": "Architecture document created at docs/STAGE_2_5_ARCHITECTURE.md with 2255 lines. All 14 tables documented with full column definitions, ER diagram in Mermaid format, folder structure, plugin design, backfill/validation/feature strategies, search engine design, all 11 exchanges, 15 market snapshot fields, milestones with 77 tasks totaling 216 hours, and Stage 3/4 compatibility guarantees. NO LLM constraint documented throughout (12 explicit mentions). AST validation passes for src/ and tests/."
+}

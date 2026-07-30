@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     volume_check_interval_seconds: int = 3600
     volume_anomaly_threshold: float = 2.0
 
+    # Research Engine
+    research_engine_enabled: bool = True
+    research_backfill_batch_size: int = 500
+    research_validation_min_sources: int = 2
+    research_snapshot_interval_seconds: int = 300
+
     # Application
     app_name: str = "Hermes Crypto Intelligence Platform"
     app_version: str = "0.1.0"

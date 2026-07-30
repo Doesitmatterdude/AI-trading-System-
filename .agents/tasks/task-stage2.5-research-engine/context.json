@@ -1,0 +1,32 @@
+{
+  "project_type": "Python async plugin-based crypto intelligence platform",
+  "language": "Python 3.12",
+  "build_system": "setuptools via pyproject.toml, no Makefile",
+  "test_framework": "pytest with pytest-asyncio, run_async() helper for sync test wrappers, mocked ccxt/external deps",
+  "build_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+  "test_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\"",
+  "verification_instructions": "1. AST parse all src/ and tests/ .py files. 2. Verify imports are consistent. 3. ruff check if available.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "pip install -e '.[dev]' (not available - PyPI blocked). Use AST validation only.",
+  "environment_constraints": "PyPI is blocked by proxy. Cannot install packages. Use AST validation for all verification. Python 3.12 available. No Docker daemon. No external network access to package registries.",
+  "contribution_requirements": "Follow HermesPlugin ABC pattern. Use SQLAlchemy 2.0 Mapped[] style with TimestampMixin. Use stdlib dataclasses for in-memory event models. Pydantic-settings for config. NO LLM calls - everything deterministic Python. Keep ruff/mypy clean.",
+  "key_patterns": "1. Plugins: HermesPlugin ABC (name, version, initialize/start/stop/health_check). 2. ORM: Base + TimestampMixin + SQLAlchemy 2.0 Mapped[]. 3. Detection models: stdlib @dataclass with StrEnum for types. 4. Persistence: get_session() context manager with session_factory. 5. Config: pydantic-settings with HERMES_ prefix. 6. Tests: run_async() wrapper, mocked externals, pytest markers.",
+  "relevant_files": [
+    "src/hermes/database/models.py",
+    "src/hermes/core/plugin.py",
+    "src/hermes/core/config.py",
+    "src/hermes/database/session.py",
+    "src/hermes/plugins/exchange_monitor/__init__.py",
+    "src/hermes/plugins/exchange_monitor/models.py",
+    "src/hermes/plugins/event_persistence/pipeline.py",
+    "src/hermes/plugins/volume_collector/__init__.py",
+    "src/hermes/plugins/volume_collector/collector.py",
+    "src/hermes/plugins/volume_collector/models.py",
+    "src/hermes/plugins/historical_collector/__init__.py",
+    "tests/conftest.py",
+    "tests/plugins/test_volume_collector.py",
+    "pyproject.toml",
+    "docs/ARCHITECTURE.md"
+  ],
+  "directory_structure": "src/hermes/ - main package. src/hermes/core/ - config, plugin ABC. src/hermes/database/ - ORM models, session management. src/hermes/plugins/ - each plugin gets its own directory with __init__.py (plugin class), models.py (dataclasses), collector.py (logic), persistence.py (ORM bridge), scheduler.py (scheduling). tests/ - mirrors src with test_*.py files. docs/ - architecture docs."
+}

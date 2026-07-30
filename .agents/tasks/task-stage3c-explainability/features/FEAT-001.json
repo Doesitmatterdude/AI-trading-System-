@@ -2,7 +2,7 @@
   "id": "FEAT-001",
   "type": "feat",
   "description": "Implement Explainability Engine (src/hermes/plugins/research_engine/explainability.py), Decision Audit Trail (src/hermes/plugins/research_engine/audit.py), comprehensive tests for both, and ADR documents (ADR-012, ADR-013).",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create src/hermes/plugins/research_engine/explainability.py with: Evidence dataclass (factor, value, weight, direction, source), Explanation dataclass (conclusion, confidence, supporting_evidence, counter_evidence, risk_factors, assumptions, data_quality, sample_size, similar_events_summary), ExplanationBuilder class with methods: build_similarity_explanation(similar_events, probability_distribution) -> Explanation, build_impact_explanation(impact_profile, current_event) -> Explanation, build_correlation_explanation(correlation_result) -> Explanation, build_regime_explanation(regime_classification) -> Explanation, build_composite_explanation(multiple engine outputs) -> Explanation. Use structlog via get_logger(module='explainability'). Full type hints. Docstrings. No LLM calls.",
     "Create src/hermes/plugins/research_engine/audit.py with: DecisionRecord dataclass (decision_id UUID, timestamp datetime, event ResearchEvent, input_features FeatureVector, market_context MarketContext, regime_at_decision MarketRegime, similar_events list[SimilarEvent], impact_profile EventImpactProfile, correlation_results list[CorrelationResult], confidence_assessment ConfidenceAssessment, explanation Explanation, final_recommendation str, final_confidence float, outcome Optional[str], outcome_measured_at Optional[datetime]). AuditTrail class with storage backend abstraction (ABC StorageBackend with record/get/query methods) and InMemoryBackend implementation. Methods: record_decision, get_decision, get_decisions_for_event, get_decisions_in_range, record_outcome, get_accuracy_report, export_for_replay. Use structlog. Full types. No LLM.",
@@ -36,5 +36,5 @@
     "python3 -m mypy src/hermes/plugins/research_engine/explainability.py src/hermes/plugins/research_engine/audit.py"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "PyPI is blocked (403 via proxy). pytest/ruff/mypy are pre-installed in /root/.pyenv/versions/3.12.13/lib/python3.12/site-packages/ but require explicit PYTHONPATH. structlog and sqlalchemy are NOT installed, so a tests/plugins/conftest.py was created to mock these dependencies for test collection. All 67 tests pass, ruff clean, mypy clean, AST parse clean. No existing files modified."
 }

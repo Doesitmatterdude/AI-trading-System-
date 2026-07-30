@@ -363,7 +363,7 @@ class FeatureEngineer:
             features: Computed FeatureVector to persist.
             session_factory: Optional session factory override.
         """
-        factory = session_factory or self._session_factory if hasattr(self, "_session_factory") else None
+        factory = session_factory
 
         async with get_session(factory) as session:
             record = HistoricalResearchEventFeature(

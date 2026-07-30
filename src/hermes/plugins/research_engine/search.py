@@ -24,7 +24,7 @@ import logging
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hermes.database.models import (
@@ -80,14 +80,15 @@ class SearchEngine:
             # Build the base query
             stmt = select(HistoricalResearchEvent)
 
-            # Apply exchange filter via join to listings table
+            # Apply exchange filter via EXISTS subquery to avoid
+            # duplicate rows when a token has multiple trading pairs
             if query.exchanges:
-                stmt = stmt.join(
-                    HistoricalResearchListing,
-                    HistoricalResearchListing.token_symbol
-                    == HistoricalResearchEvent.token_symbol,
-                ).where(
-                    HistoricalResearchListing.exchange.in_(query.exchanges)
+                stmt = stmt.where(
+                    exists().where(
+                        HistoricalResearchListing.token_symbol
+                        == HistoricalResearchEvent.token_symbol,
+                        HistoricalResearchListing.exchange.in_(query.exchanges),
+                    )
                 )
 
             # Apply event_type filter
@@ -150,12 +151,12 @@ class SearchEngine:
                 HistoricalResearchEvent
             )
             if query.exchanges:
-                count_stmt = count_stmt.join(
-                    HistoricalResearchListing,
-                    HistoricalResearchListing.token_symbol
-                    == HistoricalResearchEvent.token_symbol,
-                ).where(
-                    HistoricalResearchListing.exchange.in_(query.exchanges)
+                count_stmt = count_stmt.where(
+                    exists().where(
+                        HistoricalResearchListing.token_symbol
+                        == HistoricalResearchEvent.token_symbol,
+                        HistoricalResearchListing.exchange.in_(query.exchanges),
+                    )
                 )
             if query.event_types:
                 type_values = [str(t) for t in query.event_types]

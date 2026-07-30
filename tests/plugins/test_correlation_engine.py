@@ -335,6 +335,36 @@ class TestTopCorrelations:
         results = engine.find_top_correlations([], max_factors=2, top_n=5)
         assert results == []
 
+    def test_max_iterations_guard(self) -> None:
+        """max_iterations caps the number of combinations evaluated."""
+        events = _make_diverse_events(30)
+
+        engine = CorrelationEngine(min_sample_size=1)
+        # With max_iterations=1, should stop after 1 combination
+        results = engine.find_top_correlations(
+            events, max_factors=3, top_n=50, max_iterations=1
+        )
+        # Should have at most 1 result (may be 0 if first combo has no matches)
+        assert len(results) <= 1
+
+    def test_factor_value_filtering_by_min_sample_size(self) -> None:
+        """Factor values below min_sample_size are excluded from search."""
+        # Create events where "rare_sector" appears only once
+        events = [
+            _make_event(sector="defi", return_24h=5.0),
+            _make_event(sector="defi", return_24h=6.0),
+            _make_event(sector="defi", return_24h=7.0),
+            _make_event(sector="rare_sector", return_24h=100.0),
+        ]
+
+        # With min_sample_size=3, "rare_sector" should be excluded
+        engine = CorrelationEngine(min_sample_size=3)
+        results = engine.find_top_correlations(events, max_factors=2, top_n=50)
+
+        # None of the results should include rare_sector as a factor
+        for result in results:
+            assert result.factors.get("sector") != "rare_sector"
+
 
 class TestCorrelationMatrix:
     """Test correlation matrix computation."""

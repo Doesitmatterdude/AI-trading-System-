@@ -35,6 +35,10 @@ class SourceValidationRecord:
         validation_timestamp: When the event was validated (None if pending).
         is_false_positive: Whether the report was a false positive.
         contradicts_reliable: Whether the report contradicts other reliable sources.
+        event_id: Optional shared event identifier used for cross-source
+            timeliness comparison. When provided, timeliness is measured
+            relative to the earliest report for the same event across all
+            sources. When absent, falls back to report-to-validation delay.
     """
 
     source_id: str
@@ -45,6 +49,7 @@ class SourceValidationRecord:
     validation_timestamp: datetime | None
     is_false_positive: bool
     contradicts_reliable: bool
+    event_id: str | None = None
 
 
 @dataclass
@@ -138,6 +143,12 @@ class SourceReliabilityEngine:
         Groups records by source_id, computes per-source metrics with
         exponential decay weighting, and returns a list of reliability scores.
 
+        When records include ``event_id``, timeliness is computed relative to
+        the earliest report timestamp for each event across all sources. This
+        enables true cross-source comparison: a source that reports an event
+        quickly relative to the first reporter scores higher than one that
+        lags behind.
+
         Args:
             records: List of validation records for all sources.
             total_events: Total number of events in the system (used for
@@ -159,6 +170,16 @@ class SourceReliabilityEngine:
                 groups[record.source_id] = []
             groups[record.source_id].append(record)
 
+        # Build earliest-report-per-event map for relative timeliness
+        earliest_report: dict[str, datetime] = {}
+        for record in records:
+            if record.event_id is not None and record.event_reported:
+                if (
+                    record.event_id not in earliest_report
+                    or record.report_timestamp < earliest_report[record.event_id]
+                ):
+                    earliest_report[record.event_id] = record.report_timestamp
+
         # Determine total events for coverage calculation
         if total_events is None or total_events <= 0:
             total_events = len(records)
@@ -166,7 +187,7 @@ class SourceReliabilityEngine:
         scores: list[SourceReliabilityScore] = []
         for source_id, source_records in groups.items():
             score = self._compute_source_score(
-                source_id, source_records, total_events
+                source_id, source_records, total_events, earliest_report
             )
             scores.append(score)
 
@@ -226,6 +247,7 @@ class SourceReliabilityEngine:
         source_id: str,
         records: list[SourceValidationRecord],
         total_events: int,
+        earliest_report: dict[str, datetime] | None = None,
     ) -> SourceReliabilityScore:
         """Compute reliability score for a single source.
 
@@ -233,6 +255,8 @@ class SourceReliabilityEngine:
             source_id: The source identifier.
             records: All validation records for this source.
             total_events: Total events in the system for coverage calc.
+            earliest_report: Map of event_id to earliest report timestamp
+                across all sources, used for relative timeliness scoring.
 
         Returns:
             SourceReliabilityScore with computed metrics.
@@ -248,7 +272,9 @@ class SourceReliabilityEngine:
 
         # Compute individual factors
         accuracy_rate = self._compute_accuracy_rate(sorted_records, weights)
-        timeliness_score = self._compute_timeliness_score(sorted_records)
+        timeliness_score = self._compute_timeliness_score(
+            sorted_records, earliest_report
+        )
         coverage_rate = self._compute_coverage_rate(sample_size, total_events)
         false_positive_rate = self._compute_false_positive_rate(
             sorted_records, weights
@@ -362,16 +388,27 @@ class SourceReliabilityEngine:
     def _compute_timeliness_score(
         self,
         records: list[SourceValidationRecord],
+        earliest_report: dict[str, datetime] | None = None,
     ) -> float:
-        """Compute timeliness score based on report-to-validation time.
+        """Compute timeliness score based on reporting speed.
 
-        Faster reporting relative to validation time yields a higher score.
+        When ``earliest_report`` is provided and records contain ``event_id``,
+        timeliness is measured as the delay between this source's report and
+        the earliest report for the same event across all sources. This
+        enables relative cross-source comparison: a source reporting first
+        gets delay 0; a source reporting 6 hours later gets delay 6h.
+
+        When event_id is not available, falls back to measuring
+        report-to-validation delay (absolute timeliness).
+
         Uses a sigmoid-like transformation: score = 1 / (1 + avg_delay_hours / 24).
 
-        If no validation timestamps are available, returns a neutral 0.5.
+        If no measurable delays are available, returns a neutral 0.5.
 
         Args:
             records: Sorted validation records.
+            earliest_report: Optional map of event_id to earliest report
+                timestamp across all sources.
 
         Returns:
             Timeliness score between 0.0 and 1.0.
@@ -379,16 +416,25 @@ class SourceReliabilityEngine:
         delays: list[float] = []
 
         for record in records:
+            if not record.event_reported:
+                continue
+
+            # Prefer relative timeliness (vs other sources) when event_id available
             if (
-                record.validation_timestamp is not None
-                and record.event_reported
+                earliest_report is not None
+                and record.event_id is not None
+                and record.event_id in earliest_report
             ):
+                earliest = earliest_report[record.event_id]
+                delta = record.report_timestamp - earliest
+                delay_hours = delta.total_seconds() / 3600.0
+                delays.append(max(0.0, delay_hours))
+            elif record.validation_timestamp is not None:
+                # Fallback: absolute delay (report-to-validation)
                 delta = (
                     record.validation_timestamp - record.report_timestamp
                 )
                 delay_hours = delta.total_seconds() / 3600.0
-                # Negative delay means source reported before validation (good)
-                # We want lower delay = higher score
                 delays.append(max(0.0, delay_hours))
 
         if not delays:
@@ -489,9 +535,14 @@ class SourceReliabilityEngine:
     ) -> str:
         """Detect reliability trend by comparing recent vs overall performance.
 
-        Compares the accuracy of the last 25% of records against overall
-        accuracy. If recent > overall + 0.05: "improving". If recent <
-        overall - 0.05: "degrading". Otherwise: "stable".
+        Uses decay-weighted accuracy for both overall and recent windows to
+        maintain consistency with the main accuracy computation. Compares the
+        weighted accuracy of the last 25% of records against the weighted
+        accuracy of all records.
+
+        If recent > overall + 0.05: "improving".
+        If recent < overall - 0.05: "degrading".
+        Otherwise: "stable".
 
         Args:
             records: Sorted validation records (oldest first).
@@ -503,31 +554,37 @@ class SourceReliabilityEngine:
         if len(records) < 4:
             return "stable"
 
-        # Overall accuracy (unweighted for trend comparison)
-        total_reported = sum(1 for r in records if r.event_reported)
-        total_validated = sum(
-            1 for r in records if r.event_reported and r.event_validated
-        )
+        # Overall weighted accuracy
+        overall_weighted_reported = 0.0
+        overall_weighted_validated = 0.0
+        for i, record in enumerate(records):
+            w = weights[i]
+            if record.event_reported:
+                overall_weighted_reported += w
+                if record.event_validated:
+                    overall_weighted_validated += w
 
-        if total_reported == 0:
+        if overall_weighted_reported == 0.0:
             return "stable"
 
-        overall_accuracy = total_validated / total_reported
+        overall_accuracy = overall_weighted_validated / overall_weighted_reported
 
-        # Recent accuracy (last 25% of records)
+        # Recent weighted accuracy (last 25% of records)
         recent_start = len(records) - max(1, len(records) // 4)
-        recent_records = records[recent_start:]
 
-        recent_reported = sum(1 for r in recent_records if r.event_reported)
-        recent_validated = sum(
-            1 for r in recent_records
-            if r.event_reported and r.event_validated
-        )
+        recent_weighted_reported = 0.0
+        recent_weighted_validated = 0.0
+        for i in range(recent_start, len(records)):
+            w = weights[i]
+            if records[i].event_reported:
+                recent_weighted_reported += w
+                if records[i].event_validated:
+                    recent_weighted_validated += w
 
-        if recent_reported == 0:
+        if recent_weighted_reported == 0.0:
             return "stable"
 
-        recent_accuracy = recent_validated / recent_reported
+        recent_accuracy = recent_weighted_validated / recent_weighted_reported
 
         # Compare
         if recent_accuracy > overall_accuracy + 0.05:

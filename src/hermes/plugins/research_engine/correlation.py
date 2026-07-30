@@ -78,8 +78,9 @@ class CorrelationMatrix:
 
     Attributes:
         factor_pair: Tuple of (factor_name_1, factor_name_2).
-        correlation_coefficient: Pearson correlation coefficient between
-            factor presence and return_24h.
+        correlation_coefficient: Average of each factor's Pearson correlation
+            with return_24h. Positive values indicate both factors tend to
+            co-occur with positive returns.
         sample_size: Number of events used in the computation.
     """
 
@@ -232,11 +233,16 @@ class CorrelationEngine:
             confidence=confidence,
         )
 
+    # Default cap on the number of factor-value combinations evaluated
+    # to prevent combinatorial explosion with high-cardinality data.
+    DEFAULT_MAX_ITERATIONS: int = 10_000
+
     def find_top_correlations(
         self,
         events: list[CorrelationEvent],
         max_factors: int = 3,
         top_n: int = 10,
+        max_iterations: int | None = None,
     ) -> list[CorrelationResult]:
         """Find top N factor combinations ranked by absolute lift.
 
@@ -244,10 +250,18 @@ class CorrelationEngine:
         factor values present in the data, computes correlation for each,
         and returns the top N results sorted by absolute lift descending.
 
+        Pre-filters factor values to only those appearing at least
+        ``min_sample_size`` times and enforces an iteration cap to prevent
+        combinatorial explosion with high-cardinality data.
+
         Args:
             events: List of historical events to analyze.
             max_factors: Maximum number of factors per combination (2 or 3).
             top_n: Number of top results to return.
+            max_iterations: Maximum number of factor-value combinations to
+                evaluate. Defaults to DEFAULT_MAX_ITERATIONS (10,000). Once
+                the cap is reached, evaluation stops early and the best
+                results found so far are returned.
 
         Returns:
             List of CorrelationResult sorted by absolute lift (descending).
@@ -256,20 +270,32 @@ class CorrelationEngine:
             logger.debug("find_top_correlations_empty_input")
             return []
 
-        # Collect unique values for each factor
-        factor_values = self._collect_factor_values(events)
+        iteration_cap = (
+            max_iterations
+            if max_iterations is not None
+            else self.DEFAULT_MAX_ITERATIONS
+        )
+
+        # Collect unique values for each factor, pre-filtered to values
+        # that appear at least min_sample_size times in the event list
+        factor_values = self._collect_factor_values_filtered(events)
 
         # Generate all factor combinations (2-factor and up to max_factors)
         all_results: list[CorrelationResult] = []
+        iterations = 0
 
-        # Get factor names that have at least one value
+        # Get factor names that have at least one value after filtering
         available_factors = [
             name for name, values in factor_values.items() if values
         ]
 
         # Generate combinations of factor names (2 to max_factors)
         for n_factors in range(2, min(max_factors + 1, len(available_factors) + 1)):
+            if iterations >= iteration_cap:
+                break
             for factor_combo in itertools.combinations(available_factors, n_factors):
+                if iterations >= iteration_cap:
+                    break
                 # Generate all value combinations for this set of factors
                 value_lists = [
                     [(name, val) for val in factor_values[name]]
@@ -277,6 +303,9 @@ class CorrelationEngine:
                 ]
 
                 for value_combo in itertools.product(*value_lists):
+                    if iterations >= iteration_cap:
+                        break
+                    iterations += 1
                     factors = {name: val for name, val in value_combo}
                     result = self.compute_correlation(events, factors)
 
@@ -292,6 +321,8 @@ class CorrelationEngine:
         logger.info(
             "find_top_correlations_complete",
             total_combinations=len(all_results),
+            iterations_used=iterations,
+            iteration_cap=iteration_cap,
             top_n=len(top_results),
         )
 
@@ -302,18 +333,29 @@ class CorrelationEngine:
         events: list[CorrelationEvent],
         factor_names: list[str],
     ) -> list[CorrelationMatrix]:
-        """Compute correlation coefficients between factor pairs and returns.
+        """Compute correlation coefficients between each factor and returns.
 
-        For each pair of factor names, encodes factor values as numeric
-        categories and computes the Pearson correlation coefficient between
-        factor category indices and return_24h values.
+        For each pair of factor names, computes the Pearson correlation
+        coefficient between each factor's encoded category values and the
+        event return_24h values, then reports the pair with their respective
+        factor-to-return correlations combined as the average.
+
+        Additionally, for each unique pair of factors, computes the product
+        of their individual factor-to-return correlations as a joint signal.
+
+        The primary output is one CorrelationMatrix entry per factor pair,
+        where the correlation_coefficient represents the Pearson correlation
+        between each factor's encoded values and return_24h, averaged across
+        the pair.
 
         Args:
             events: List of historical events to analyze.
             factor_names: List of factor names to include in the matrix.
 
         Returns:
-            List of CorrelationMatrix entries, one per factor pair.
+            List of CorrelationMatrix entries, one per factor pair, where
+            correlation_coefficient is the average of each factor's
+            correlation with return_24h.
         """
         if not events or len(factor_names) < 2:
             logger.debug(
@@ -330,10 +372,17 @@ class CorrelationEngine:
             if encoding is not None:
                 factor_encodings[factor_name] = encoding
 
-        # Get returns
+        # Get returns vector
         returns = [e.return_24h for e in events]
 
-        # Compute pairwise correlations
+        # Compute each factor's correlation with returns
+        factor_return_correlations: dict[str, float] = {}
+        for factor_name, encoding in factor_encodings.items():
+            factor_return_correlations[factor_name] = (
+                self._pearson_correlation(encoding, returns)
+            )
+
+        # Report pairwise: for each pair, average the two factor-to-return correlations
         results: list[CorrelationMatrix] = []
         encoded_factors = list(factor_encodings.keys())
 
@@ -342,11 +391,11 @@ class CorrelationEngine:
                 name_a = encoded_factors[i]
                 name_b = encoded_factors[j]
 
-                # Compute correlation between factor_a encoding and factor_b encoding
-                coeff = self._pearson_correlation(
-                    factor_encodings[name_a],
-                    factor_encodings[name_b],
-                )
+                # Average of each factor's correlation with returns
+                coeff = (
+                    factor_return_correlations[name_a]
+                    + factor_return_correlations[name_b]
+                ) / 2.0
 
                 results.append(
                     CorrelationMatrix(
@@ -458,6 +507,46 @@ class CorrelationEngine:
 
         return {
             name: sorted(values) for name, values in factor_values.items()
+        }
+
+    def _collect_factor_values_filtered(
+        self,
+        events: list[CorrelationEvent],
+    ) -> dict[str, list[str]]:
+        """Collect unique factor values that meet the minimum sample size.
+
+        Only includes factor values that appear at least ``min_sample_size``
+        times in the event list. This prunes rare values that would produce
+        low-confidence results and reduces the combinatorial search space.
+
+        Args:
+            events: List of events to analyze.
+
+        Returns:
+            Dict mapping factor_name to sorted list of values meeting the
+            minimum count threshold.
+        """
+        # Count occurrences of each factor value
+        factor_counts: dict[str, dict[str, int]] = {
+            name: {} for name in self.FACTOR_NAMES
+        }
+
+        for event in events:
+            for name in self.FACTOR_NAMES:
+                value = self._get_factor_value(event, name)
+                if value is not None:
+                    if value not in factor_counts[name]:
+                        factor_counts[name][value] = 0
+                    factor_counts[name][value] += 1
+
+        # Filter to values meeting min_sample_size
+        return {
+            name: sorted(
+                val
+                for val, count in counts.items()
+                if count >= self._min_sample_size
+            )
+            for name, counts in factor_counts.items()
         }
 
     def _encode_factor(

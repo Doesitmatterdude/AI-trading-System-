@@ -14,7 +14,6 @@ from __future__ import annotations
 import math
 import statistics
 from dataclasses import dataclass, field
-from typing import Any
 
 from hermes.core.logging import get_logger
 from hermes.plugins.research_engine.models import EventCategory

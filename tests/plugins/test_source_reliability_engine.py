@@ -211,6 +211,67 @@ class TestTimeliness:
         scores = engine.compute_reliability(records, total_events=1)
         assert scores[0].timeliness_score == pytest.approx(0.5)
 
+    def test_relative_timeliness_with_event_id(self) -> None:
+        """When event_id is provided, timeliness is relative to earliest reporter."""
+        engine = SourceReliabilityEngine()
+        base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        # Source A reports event "evt1" at base+0h (first)
+        # Source B reports event "evt1" at base+6h (6 hours later)
+        records = [
+            SourceValidationRecord(
+                source_id="source_a",
+                source_type="exchange_official",
+                event_reported=True,
+                event_validated=True,
+                report_timestamp=base,
+                validation_timestamp=base + timedelta(hours=12),
+                is_false_positive=False,
+                contradicts_reliable=False,
+                event_id="evt1",
+            ),
+            SourceValidationRecord(
+                source_id="source_b",
+                source_type="rss",
+                event_reported=True,
+                event_validated=True,
+                report_timestamp=base + timedelta(hours=6),
+                validation_timestamp=base + timedelta(hours=12),
+                is_false_positive=False,
+                contradicts_reliable=False,
+                event_id="evt1",
+            ),
+        ]
+        scores = engine.compute_reliability(records, total_events=2)
+        source_a = next(s for s in scores if s.source_id == "source_a")
+        source_b = next(s for s in scores if s.source_id == "source_b")
+        # Source A reported first (delay=0), Source B was 6h late
+        # A: score = 1/(1+0/24) = 1.0
+        # B: score = 1/(1+6/24) = 1/1.25 = 0.8
+        assert source_a.timeliness_score == pytest.approx(1.0)
+        assert source_b.timeliness_score == pytest.approx(0.8)
+        assert source_a.timeliness_score > source_b.timeliness_score
+
+    def test_fallback_to_validation_delay_without_event_id(self) -> None:
+        """Without event_id, falls back to report-to-validation delay."""
+        engine = SourceReliabilityEngine()
+        base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        records = [
+            SourceValidationRecord(
+                source_id="legacy_source",
+                source_type="exchange_official",
+                event_reported=True,
+                event_validated=True,
+                report_timestamp=base,
+                validation_timestamp=base + timedelta(hours=24),
+                is_false_positive=False,
+                contradicts_reliable=False,
+                # No event_id - uses fallback
+            ),
+        ]
+        scores = engine.compute_reliability(records, total_events=1)
+        # delay=24 -> score = 1/(1+24/24) = 0.5
+        assert scores[0].timeliness_score == pytest.approx(0.5)
+
 
 class TestCoverage:
     """Test coverage rate computation."""

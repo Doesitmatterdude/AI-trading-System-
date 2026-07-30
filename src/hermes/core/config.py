@@ -1,0 +1,49 @@
+"""Configuration management using pydantic-settings."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables.
+
+    All settings can be overridden by setting the corresponding
+    environment variable (case-insensitive, prefix: HERMES_).
+    """
+
+    model_config = SettingsConfigDict(
+        env_prefix="HERMES_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # Database
+    database_url: str = "postgresql+asyncpg://hermes:hermes@localhost:5432/hermes"
+    database_echo: bool = False
+    database_pool_size: int = 10
+    database_max_overflow: int = 20
+
+    # Redis
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Telegram
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
+    # Logging
+    log_level: str = "INFO"
+    log_format: str = "json"
+
+    # Exchange Monitor
+    exchange_check_interval_seconds: int = 300
+
+    # Application
+    app_name: str = "Hermes Crypto Intelligence Platform"
+    app_version: str = "0.1.0"
+    debug: bool = False
+
+
+def get_settings() -> Settings:
+    """Get application settings (cached singleton pattern)."""
+    return Settings()

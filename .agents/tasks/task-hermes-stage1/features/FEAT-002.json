@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Create the complete project scaffolding: repository structure, pyproject.toml with all dependencies, Docker Compose configuration with PostgreSQL, configuration system, database models with SQLAlchemy async, and the plugin architecture base classes.",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create the directory structure: src/hermes/__init__.py, src/hermes/core/__init__.py, src/hermes/core/config.py, src/hermes/core/plugin.py, src/hermes/database/__init__.py, src/hermes/database/models.py, src/hermes/database/session.py, src/hermes/database/migrations/, src/hermes/plugins/__init__.py, tests/__init__.py, tests/conftest.py, docker/",
     "Create pyproject.toml with: project metadata, Python 3.12 requirement, dependencies (ccxt, asyncpg, sqlalchemy[asyncio], alembic, pydantic, pydantic-settings, aiohttp, feedparser, beautifulsoup4, pandas, pandas-ta, python-telegram-bot, playwright, structlog), dev dependencies (pytest, pytest-asyncio, pytest-cov, ruff, black, mypy, factory-boy, aiosqlite), build system config",

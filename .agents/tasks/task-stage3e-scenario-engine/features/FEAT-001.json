@@ -2,7 +2,7 @@
   "id": "FEAT-001",
   "type": "feat",
   "description": "Implement the Scenario Engine module at src/hermes/plugins/research_engine/scenario.py with all dataclasses (ScenarioDefinition, ScenarioResult), the ScenarioEngine class with run_scenario, run_batch_scenarios, compare_scenarios methods, and all built-in scenario template factory functions (create_listing_scenario, create_unlock_scenario, create_burn_scenario, create_mainnet_scenario). The engine filters historical events by scenario parameters, computes similarity, probability distributions, impact stats, confidence, explanations, and risk assessment using the existing sub-engines as dependencies.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create src/hermes/plugins/research_engine/scenario.py with module docstring and NO LLM zone comment",
     "Import dependencies: uuid, datetime, dataclasses, typing, structlog via get_logger(module='scenario_engine'), and all needed types from sibling modules (SimilarityEngine, SimilarEvent, ProbabilityDistribution from similarity; MarketRegime from regime; ConfidenceEngine from confidence; EventImpactEngine, EventImpactProfile, HistoricalOutcome from impact; CorrelationEngine, CorrelationEvent from correlation; ExplanationBuilder, Explanation from explainability; HistoricalReplayEvent from replay; EventCategory, FeatureVector from models)",
@@ -39,5 +39,5 @@
     "mypy src/hermes/plugins/research_engine/scenario.py || true"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All verification passed: AST parsing OK, no LLM imports, ruff check clean (after fixing import sort order and removing unused imports). mypy not available in sandbox. Module follows existing patterns from replay.py and sibling modules."
 }

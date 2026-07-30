@@ -1,0 +1,7 @@
+{
+  "task_id": "task-stage3c-explainability",
+  "task_description": "Implement Stage 3C Explainability for the Hermes Crypto Intelligence Platform: Explainability Engine and Decision Audit Trail with tests and ADRs.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001"],
+  "blocked_reason": null
+}

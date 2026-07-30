@@ -1,0 +1,31 @@
+{
+  "project_type": "Python Crypto Intelligence Platform (Hermes)",
+  "language": "Python 3.12",
+  "build_system": "setuptools with pyproject.toml, no Makefile",
+  "test_framework": "pytest with pytest-asyncio, tests in tests/plugins/ for research engine modules",
+  "build_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+  "test_command": "python3 -m pytest tests/ -x -q",
+  "verification_instructions": "1. AST parse all src/ .py files, 2. Run pytest, 3. Run ruff check src/ tests/, 4. Run mypy src/",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "pip install -e '.[dev]' (if network allows), otherwise use AST validation",
+  "environment_constraints": "Open internet but PyPI may be blocked. Use AST validation if pip unavailable. Architecture freeze: do NOT modify existing files.",
+  "contribution_requirements": "NO LLM zones enforced in research engine modules. Use stdlib dataclasses. Use structlog via get_logger(module=...). Full type hints. Docstrings required. Tests with realistic mock data.",
+  "key_patterns": "1. All research engine modules use from __future__ import annotations. 2. Dataclasses with field(default_factory=...) for mutable defaults. 3. structlog logger at module level: logger = get_logger(module='module_name'). 4. Static methods for utility computations. 5. Log2 scaling for sample_size_confidence: min(1.0, log2(n+1)/log2(100)). 6. Tests use plain classes (TestXxx) with pytest assertions and pytest.approx for floats. 7. ADRs follow standard Status/Context/Decision/Consequences format.",
+  "relevant_files": [
+    "src/hermes/plugins/research_engine/similarity.py",
+    "src/hermes/plugins/research_engine/impact.py",
+    "src/hermes/plugins/research_engine/correlation.py",
+    "src/hermes/plugins/research_engine/regime.py",
+    "src/hermes/plugins/research_engine/confidence.py",
+    "src/hermes/plugins/research_engine/source_reliability.py",
+    "src/hermes/plugins/research_engine/models.py",
+    "src/hermes/core/logging.py",
+    "tests/plugins/test_confidence_engine.py",
+    "tests/plugins/test_similarity_engine.py",
+    "tests/plugins/test_impact_engine.py",
+    "tests/plugins/test_correlation_engine.py",
+    "tests/plugins/test_source_reliability_engine.py",
+    "docs/adr/ADR-011-source-reliability.md"
+  ],
+  "directory_structure": "src/hermes/plugins/research_engine/ - all engine modules; src/hermes/core/ - infrastructure (logging, bus, config, metrics); tests/plugins/ - test files for each engine; docs/adr/ - architecture decision records (ADR-001 through ADR-011 exist)"
+}

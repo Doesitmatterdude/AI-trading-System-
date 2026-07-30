@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "feat",
   "description": "Implement the Exchange Monitor plugin using CCXT. This plugin checks multiple exchanges (Binance, Bitget, KuCoin, Bybit, OKX, Gate.io, Bithumb, MEXC) for new listings, delistings, and trading pair changes. It stores detected events in PostgreSQL. This is a NO LLM zone - purely deterministic Python.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create src/hermes/plugins/exchange_monitor/__init__.py with the ExchangeMonitorPlugin class extending HermesPlugin",
     "Create src/hermes/plugins/exchange_monitor/detector.py with the core detection logic: ListingDetector class that uses CCXT to fetch current markets from each exchange, compares with previously known markets stored in the database, identifies new listings and delistings. Must be fully async.",
@@ -30,5 +30,5 @@
     "Run: python3.12 -m pytest tests/ -v to confirm all project tests still pass"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "Models use stdlib dataclasses (not Pydantic) since pydantic is not installed and PyPI is blocked. Tests use asyncio.run() wrapper instead of pytest-asyncio (also not installed). All 31 plugin tests pass. The exchange monitor correctly uses CCXT async support with lazy import inside create_exchange_instance(). mypy clean, ruff clean, all 42 project tests pass (11 pre-existing skips for missing sqlalchemy/pydantic-settings)."
 }

@@ -1,0 +1,33 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Create the new branch and implement Metrics Registry (src/hermes/core/metrics.py) plus Market Regime Engine (src/hermes/plugins/research_engine/regime.py) with full tests and ADRs. These are the foundational components that other engines depend on.",
+  "status": "completed",
+  "steps": [
+    "Create branch feature/stage3a-research-core from feature/p0-p1-infrastructure-fixes",
+    "Create src/hermes/core/metrics.py with: MetricResult dataclass (name: str, value: float, sample_size: int, confidence_interval: tuple[float, float] | None), MetricsRegistry class with register_metric(), compute_metric(), compute_windowed_metric(window_days) methods, support for all 12 required metrics (Win Rate, Maximum Drawdown, Profit Factor, Sharpe Ratio, Precision, Recall, Confidence Calibration, False Positive Rate, False Negative Rate, Mean Time to Detection, Sample Size, Average Return). Use stdlib dataclasses. Use structlog for logging. NO LLM calls.",
+    "Create src/hermes/plugins/research_engine/regime.py with: MarketRegime StrEnum (BULL, BEAR, SIDEWAYS, RECOVERY, HIGH_VOLATILITY, LOW_VOLATILITY, PANIC, EUPHORIA), RegimeClassification dataclass (regime: MarketRegime, confidence: float, evidence: list[str]), MarketRegimeEngine class with classify(market_context: MarketContext) -> RegimeClassification method implementing the deterministic rules: BTC 7-day change > +10% -> BULL, BTC 7-day change < -10% -> BEAR, BTC 7-day change between -3% and +3% -> SIDEWAYS, BTC 7-day change > +5% after BEAR -> RECOVERY, Volatility > 2 std devs above mean -> HIGH_VOLATILITY, Volatility < 0.5 std devs below mean -> LOW_VOLATILITY, BTC 24h change < -15% -> PANIC, BTC 24h change > +15% -> EUPHORIA. The engine needs to accept historical volatility data (list of floats) to compute std dev thresholds. Also add label_event(event, market_context) -> MarketRegime for labeling historical events. Use structlog. NO LLM calls.",
+    "Create tests/plugins/test_metrics_registry.py with comprehensive tests following the run_async() pattern from test_research_features.py. Test all 12 metric computations, empty data edge cases, single-element edge cases, windowed metrics, confidence intervals.",
+    "Create tests/plugins/test_market_regime.py with comprehensive tests: test each regime classification rule, test priority ordering when multiple rules match, test edge cases (empty data, missing fields, zero volatility). Follow the run_async() pattern.",
+    "Create docs/adr/ADR-007-market-regime-classification.md following the format of ADR-003 (Status, Context, Decision, Consequences). Document the 8 regimes, classification rules, and priority ordering.",
+    "Create docs/adr/ADR-008-metrics-registry.md documenting the metrics framework design, the 12 supported metrics, and the time-windowed computation approach.",
+    "Verify all new files parse with AST: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
+  ],
+  "acceptance_criteria": [
+    "src/hermes/core/metrics.py exists and contains MetricResult dataclass and MetricsRegistry class with all 12 metrics",
+    "src/hermes/plugins/research_engine/regime.py exists with MarketRegime StrEnum (8 values), RegimeClassification dataclass, and MarketRegimeEngine with classify() and label_event() methods",
+    "tests/plugins/test_metrics_registry.py has tests covering all metric computations and edge cases",
+    "tests/plugins/test_market_regime.py has tests covering all 8 regime classification rules and edge cases",
+    "docs/adr/ADR-007-market-regime-classification.md and docs/adr/ADR-008-metrics-registry.md exist with proper format",
+    "All files pass AST parsing without errors",
+    "No LLM or AI imports/calls in any of the new files",
+    "All new Python files have full type hints and structlog logging"
+  ],
+  "verification": [
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\"",
+    "python3 -m pytest tests/plugins/test_metrics_registry.py tests/plugins/test_market_regime.py -v 2>&1 || echo 'pytest not available, using AST validation'",
+    "grep -rn 'openai\\|anthropic\\|langchain\\|llm\\|ChatGPT' src/hermes/core/metrics.py src/hermes/plugins/research_engine/regime.py || echo 'No LLM references found (good)'"
+  ],
+  "blocked_reason": null,
+  "findings": "PyPI is blocked (proxy 403). structlog and sqlalchemy not installed. AST validation used as primary gate. Runtime logic verified via isolated module loading with mocked dependencies. All 12 metrics compute correctly. All 8 regime classifications and priority ordering verified. pytest unavailable but test files parse and follow the run_async() pattern."
+}

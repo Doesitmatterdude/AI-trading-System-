@@ -94,6 +94,7 @@ class EventPipeline:
                 try:
                     await session.flush()
                 except IntegrityError:
+                    await session.rollback()
                     logger.warning(
                         "Duplicate listing skipped: %s on %s (token_id=%s)",
                         listing.trading_pair,

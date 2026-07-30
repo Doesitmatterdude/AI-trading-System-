@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Implement the Source Reliability Engine (src/hermes/plugins/research_engine/source_reliability.py), its unit tests (tests/plugins/test_source_reliability_engine.py), and ADR (docs/adr/ADR-011-source-reliability.md). This engine dynamically scores every data source based on historical accuracy, timeliness, coverage, false positive rate, and consistency, with exponential decay weighting for recent performance.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create src/hermes/plugins/research_engine/source_reliability.py with: (a) SourceValidationRecord dataclass (source_id: str, source_type: str, event_reported: bool, event_validated: bool, report_timestamp: datetime, validation_timestamp: datetime | None, is_false_positive: bool, contradicts_reliable: bool), (b) SourceReliabilityScore dataclass with all fields from spec (source_id, source_type, reliability_score, accuracy_rate, timeliness_score, coverage_rate, false_positive_rate, consistency_score, sample_size, last_updated, trend), (c) SourceReliabilityEngine class.",
     "Implement SourceReliabilityEngine with: __init__(decay_factor: float = 0.95, min_sample_size: int = 5), compute_reliability(records: list[SourceValidationRecord], total_events: int | None = None) -> list[SourceReliabilityScore] that groups records by source_id, computes per-source metrics with exponential decay weighting.",
@@ -30,5 +30,5 @@
     "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All three files created and validated via AST parsing. Followed the exact patterns from impact.py and confidence.py. Engine uses exponential decay with configurable decay_factor, 5 scoring factors with weighted combination, trend detection comparing last 25% vs overall, and min_sample_size threshold. No LLM imports verified."
 }

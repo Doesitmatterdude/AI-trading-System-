@@ -1,0 +1,7 @@
+{
+  "task_id": "task-stage2-historical-collector",
+  "task_description": "Implement Stage 2 of Hermes Crypto Intelligence Platform: Historical Price Collector (OHLCV collection at listing intervals), Volume Collector (with anomaly detection), and Event Persistence Pipeline (bridge detector dataclasses to ORM models). All pure deterministic Python with CCXT - NO LLM zone.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

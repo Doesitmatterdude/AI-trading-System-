@@ -1,0 +1,29 @@
+{
+  "project_type": "Python async crypto intelligence platform built on plugin architecture",
+  "language": "Python 3.12",
+  "build_system": "setuptools with pyproject.toml, editable install via pip install -e '.[dev]'",
+  "test_framework": "pytest with pytest-asyncio, conftest.py uses SQLite in-memory async fixtures. Tests use run_async() helper for async tests. Tests mock ccxt and external deps.",
+  "build_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\" (AST validation - pip unavailable)",
+  "test_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\" (AST validation - pip unavailable)",
+  "verification_instructions": "1. Verify all .py files parse cleanly with ast.parse(). 2. Verify imports are consistent (no circular deps). 3. Check code follows existing patterns (HermesPlugin, dataclass models, async/await). 4. Confirm ruff-compatible style (no E/F/I/N/W/UP violations visible).",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "pyenv global 3.12.13; pip install -e '.[dev]' (BLOCKED by network proxy)",
+  "environment_constraints": "NETWORK BLOCKED for PyPI - cannot pip install anything. Only stdlib available. Cannot run pytest, ruff, or mypy. Verification must use AST parsing via ast module. Python 3.12.13 available via pyenv. Git works for repository access only.",
+  "contribution_requirements": "Type hints required. Async IO pattern. Logging. Rate limiting. Retries. Configuration via .env. No hardcoded credentials. Follow existing plugin architecture (HermesPlugin base class). Tests must mock external deps.",
+  "key_patterns": "1. Plugins extend HermesPlugin (src/hermes/core/plugin.py) with initialize/start/stop/health_check. 2. Detection models use stdlib dataclasses (not ORM) for in-memory events. 3. ORM models in src/hermes/database/models.py use SQLAlchemy 2.0 Mapped[] style. 4. Tests use run_async() helper and mock ccxt. 5. Exchange helpers in exchanges.py with create/close/retry pattern. 6. Scheduler pattern: RateLimiter + callback registration + asyncio.create_task loop. 7. Config via pydantic-settings with HERMES_ prefix.",
+  "relevant_files": [
+    "src/hermes/core/plugin.py",
+    "src/hermes/core/config.py",
+    "src/hermes/database/models.py",
+    "src/hermes/database/session.py",
+    "src/hermes/plugins/exchange_monitor/__init__.py",
+    "src/hermes/plugins/exchange_monitor/detector.py",
+    "src/hermes/plugins/exchange_monitor/scheduler.py",
+    "src/hermes/plugins/exchange_monitor/models.py",
+    "src/hermes/plugins/exchange_monitor/exchanges.py",
+    "tests/conftest.py",
+    "tests/plugins/test_exchange_monitor.py",
+    "pyproject.toml"
+  ],
+  "directory_structure": "src/hermes/ - main package. src/hermes/core/ - config, plugin base. src/hermes/database/ - ORM models, session mgmt. src/hermes/plugins/ - plugin implementations. src/hermes/plugins/exchange_monitor/ - Stage 1 plugin. tests/ - test suite with conftest.py. tests/plugins/ - plugin-specific tests."
+}

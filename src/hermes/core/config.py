@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     # Exchange Monitor
     exchange_check_interval_seconds: int = 300
 
+    # Historical Collector
+    historical_collector_enabled: bool = True
+    historical_collector_intervals: str = "15m,30m,1h,4h,24h,7d"
+
     # Application
     app_name: str = "Hermes Crypto Intelligence Platform"
     app_version: str = "0.1.0"

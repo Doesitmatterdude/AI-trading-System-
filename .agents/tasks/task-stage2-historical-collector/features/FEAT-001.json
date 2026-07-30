@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Implement the Historical Price Collector plugin - collects OHLCV price data at specific intervals (opening, 15m, 30m, 1h, 4h, 24h, 7d) after a listing event is detected, plus tracks highest/lowest price and volume. Also implements a general OHLCV collector for tracked tokens via CCXT. This is the core Stage 2 data collection component.",
+  "status": "in_progress",
+  "steps": [
+    "Create src/hermes/plugins/historical_collector/__init__.py with HistoricalCollectorPlugin extending HermesPlugin from src/hermes/core/plugin.py. The plugin registers as a callback on the exchange monitor's on_listing event.",
+    "Create src/hermes/plugins/historical_collector/models.py with dataclass models: CollectionTask (token, exchange, pair, intervals_remaining, start_time), PriceSnapshot (timestamp, open, high, low, close, volume), CollectionResult (all snapshots for a listing event). Follow the pattern from src/hermes/plugins/exchange_monitor/models.py.",
+    "Create src/hermes/plugins/historical_collector/collector.py with PriceCollector class that: (a) uses CCXT fetch_ohlcv() to get candle data for a specific pair/timeframe, (b) has a schedule_collection(listing_event) method that queues price checks at 15m, 30m, 1h, 4h, 24h, 7d after listing detection, (c) tracks high/low/volume over the collection period. Use the create_exchange_instance/close_exchange_instance pattern from src/hermes/plugins/exchange_monitor/exchanges.py.",
+    "Create src/hermes/plugins/historical_collector/scheduler.py with CollectionScheduler that manages pending collection tasks using asyncio. Uses a priority queue sorted by next_check_time. Includes rate limiting via the RateLimiter pattern from exchange_monitor/scheduler.py.",
+    "Create src/hermes/plugins/historical_collector/persistence.py with a persistence layer that bridges collection results to the ORM models (HistoricalPrice, HistoricalVolume in src/hermes/database/models.py). This addresses the known issue #4 from Stage 1 review: bridge from dataclasses to ORM models.",
+    "Update src/hermes/core/config.py to add historical_collector_enabled: bool = True and historical_collector_intervals: str = '15m,30m,1h,4h,24h,7d' settings.",
+    "Create tests/plugins/test_historical_collector.py with comprehensive tests: test collection task creation, test OHLCV fetch with mocked CCXT, test scheduler queuing logic, test persistence bridge, test plugin lifecycle. Follow the test pattern from tests/plugins/test_exchange_monitor.py using run_async() and mocking."
+  ],
+  "acceptance_criteria": [
+    "All new .py files parse cleanly with ast.parse()",
+    "HistoricalCollectorPlugin extends HermesPlugin and implements all abstract methods",
+    "PriceCollector uses CCXT fetch_ohlcv() (mocked in tests) to collect candles",
+    "Scheduler manages timed collection tasks with proper async patterns",
+    "Persistence layer maps dataclass results to HistoricalPrice and HistoricalVolume ORM models",
+    "Tests cover: plugin lifecycle, collector logic, scheduler queue, persistence mapping, error handling",
+    "No hardcoded credentials; config via Settings class"
+  ],
+  "verification": [
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src/hermes/plugins/historical_collector').rglob('*.py')]\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests/plugins').rglob('*.py')]\"",
+    "python3 -c \"import ast; ast.parse(open('src/hermes/core/config.py').read())\""
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

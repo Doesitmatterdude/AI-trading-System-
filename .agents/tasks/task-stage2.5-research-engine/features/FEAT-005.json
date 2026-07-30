@@ -1,0 +1,29 @@
+{
+  "id": "FEAT-005",
+  "type": "fix",
+  "description": "Address code review findings: fix exchanges filter in search, fix count query to use func.count(), fix persist_event to query existing record on IntegrityError, fix volume_change to return percentage, add quality checker calls in submit_event pipeline, add listing_date from market data when available in listing collector.",
+  "status": "in_progress",
+  "steps": [
+    "1. Fix search.py: implement exchanges filter using join to HistoricalResearchListing table",
+    "2. Fix search.py: replace len(scalars().all()) with select(func.count()) for all count queries",
+    "3. Fix persistence.py: on IntegrityError in persist_event, query for the existing record and return its actual ID",
+    "4. Fix features.py: compute volume_change as percentage (using previous_volume from raw_data or 0.0)",
+    "5. Fix __init__.py: add quality checker calls (check_invalid_symbol, check_corrupted_record) in submit_event pipeline",
+    "6. Fix listing_collector.py: use market.get('created') or market.get('info', {}).get('listTime') for listing_date, document CCXT limitation"
+  ],
+  "acceptance_criteria": [
+    "SearchEngine.search() applies exchanges filter via join to listings table",
+    "All count queries use func.count() instead of loading rows",
+    "persist_event returns the actual existing record ID on IntegrityError",
+    "volume_change returns a percentage value, not absolute volume",
+    "submit_event calls quality checker methods before persisting",
+    "ListingCollector uses exchange-provided listing date when available",
+    "AST validation passes for all modified files"
+  ],
+  "verification": [
+    "Run: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "Run: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
+  ],
+  "blocked_reason": null,
+  "findings": null
+}

@@ -3,6 +3,14 @@
 Collects listing and delisting events from exchange APIs using CCXT.
 Identifies current market listings via exchange.fetch_markets().
 
+LIMITATION: CCXT's fetch_markets() returns the current state of exchange
+markets but does NOT provide historical listing dates. The `created` or
+`info.listTime` fields are only available on some exchanges (e.g., Binance
+provides `info.listTime`). When the exchange does not supply a listing date,
+we fall back to datetime.now(UTC). This means historical backfill cannot
+produce accurate listing dates for most exchanges without a supplementary
+data source (e.g., announcement page scraping or a third-party API).
+
 This is a NO LLM zone - purely deterministic Python.
 """
 
@@ -93,6 +101,11 @@ class ListingCollector(BaseCollector):
                 if not base or not symbol:
                     continue
 
+                # Attempt to extract the actual listing date from the exchange.
+                # Some exchanges (e.g., Binance) provide this in market info.
+                # Falls back to now() when the exchange does not supply it.
+                listing_date = self._extract_listing_date(market)
+
                 # Create a ResearchEvent for each active market
                 if active:
                     event = ResearchEvent(
@@ -100,7 +113,7 @@ class ListingCollector(BaseCollector):
                         token_symbol=base,
                         title=f"{base} listing on {exchange}",
                         description=f"Trading pair {symbol} active on {exchange}",
-                        event_date=datetime.now(UTC),
+                        event_date=listing_date,
                         source=f"ccxt:{exchange}",
                         confidence=Decimal("0.7"),
                         raw_data={
@@ -110,6 +123,10 @@ class ListingCollector(BaseCollector):
                             "quote": market.get("quote", ""),
                             "active": active,
                             "type": market.get("type", "spot"),
+                            "listing_date_source": (
+                                "exchange" if listing_date != datetime.now(UTC)
+                                else "fallback_now"
+                            ),
                         },
                     )
                     yield event
@@ -120,7 +137,7 @@ class ListingCollector(BaseCollector):
                         token_symbol=base,
                         title=f"{base} delisted from {exchange}",
                         description=f"Trading pair {symbol} inactive on {exchange}",
-                        event_date=datetime.now(UTC),
+                        event_date=listing_date,
                         source=f"ccxt:{exchange}",
                         confidence=Decimal("0.5"),
                         raw_data={
@@ -130,6 +147,10 @@ class ListingCollector(BaseCollector):
                             "quote": market.get("quote", ""),
                             "active": active,
                             "type": market.get("type", "spot"),
+                            "listing_date_source": (
+                                "exchange" if listing_date != datetime.now(UTC)
+                                else "fallback_now"
+                            ),
                         },
                     )
                     yield event
@@ -173,3 +194,54 @@ class ListingCollector(BaseCollector):
 
         if batch:
             yield batch
+
+    @staticmethod
+    def _extract_listing_date(market: dict[str, Any]) -> datetime:
+        """Extract the listing date from exchange market data.
+
+        Attempts to read the listing timestamp from exchange-specific
+        fields. CCXT standardizes some fields, but listing dates are
+        not part of the unified API. We check:
+        1. market['created'] - some exchanges provide this (ms timestamp)
+        2. market['info']['listTime'] - Binance-specific field (ms timestamp)
+        3. market['info']['created_at'] - some exchanges use this (ISO string)
+
+        Falls back to datetime.now(UTC) if no listing date is available.
+
+        Args:
+            market: CCXT market dictionary.
+
+        Returns:
+            datetime of the listing, or now(UTC) as fallback.
+        """
+        # Try CCXT-level 'created' field (millisecond timestamp)
+        created = market.get("created")
+        if created is not None:
+            try:
+                return datetime.fromtimestamp(int(created) / 1000, tz=UTC)
+            except (ValueError, TypeError, OSError):
+                pass
+
+        # Try exchange-specific info fields
+        info = market.get("info", {})
+        if isinstance(info, dict):
+            # Binance provides 'listTime' as millisecond timestamp
+            list_time = info.get("listTime")
+            if list_time is not None:
+                try:
+                    return datetime.fromtimestamp(
+                        int(list_time) / 1000, tz=UTC
+                    )
+                except (ValueError, TypeError, OSError):
+                    pass
+
+            # Some exchanges provide 'created_at' as ISO string
+            created_at = info.get("created_at")
+            if created_at is not None:
+                try:
+                    return datetime.fromisoformat(str(created_at))
+                except (ValueError, TypeError):
+                    pass
+
+        # Fallback: no historical date available from this exchange
+        return datetime.now(UTC)

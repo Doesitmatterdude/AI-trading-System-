@@ -23,9 +23,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hermes.database.models import (
@@ -81,15 +80,15 @@ class SearchEngine:
             # Build the base query
             stmt = select(HistoricalResearchEvent)
 
-            # Track if we need joins
-            needs_feature_join = False
-            feature_conditions: list[Any] = []
-
-            # Apply exchange filter (via features table exchange or direct metadata)
+            # Apply exchange filter via join to listings table
             if query.exchanges:
-                needs_feature_join = True
-                # Filter by exchange in events that have features
-                # The exchange info is in the event's raw_data or via listing table
+                stmt = stmt.join(
+                    HistoricalResearchListing,
+                    HistoricalResearchListing.token_symbol
+                    == HistoricalResearchEvent.token_symbol,
+                ).where(
+                    HistoricalResearchListing.exchange.in_(query.exchanges)
+                )
 
             # Apply event_type filter
             if query.event_types:
@@ -146,8 +145,18 @@ class SearchEngine:
                 )
                 events.append(event)
 
-            # Get total count for pagination
-            count_stmt = select(HistoricalResearchEvent)
+            # Get total count for pagination using func.count()
+            count_stmt = select(func.count()).select_from(
+                HistoricalResearchEvent
+            )
+            if query.exchanges:
+                count_stmt = count_stmt.join(
+                    HistoricalResearchListing,
+                    HistoricalResearchListing.token_symbol
+                    == HistoricalResearchEvent.token_symbol,
+                ).where(
+                    HistoricalResearchListing.exchange.in_(query.exchanges)
+                )
             if query.event_types:
                 type_values = [str(t) for t in query.event_types]
                 count_stmt = count_stmt.where(
@@ -171,7 +180,7 @@ class SearchEngine:
                 )
 
             count_result = await session.execute(count_stmt)
-            total_count = len(count_result.scalars().all())
+            total_count = count_result.scalar_one()
 
         return SearchResult(
             events=events,
@@ -217,11 +226,13 @@ class SearchEngine:
                 )
                 events.append(event)
 
-            count_stmt = select(HistoricalResearchListing).where(
+            count_stmt = select(func.count()).select_from(
+                HistoricalResearchListing
+            ).where(
                 HistoricalResearchListing.exchange == exchange
             )
             count_result = await session.execute(count_stmt)
-            total = len(count_result.scalars().all())
+            total = count_result.scalar_one()
 
         return SearchResult(events=events, total_count=total)
 
@@ -275,7 +286,7 @@ class SearchEngine:
 
             # Get total count
             count_stmt = (
-                select(HistoricalResearchEvent)
+                select(func.count()).select_from(HistoricalResearchEvent)
                 .join(
                     HistoricalResearchEventFeature,
                     HistoricalResearchEventFeature.event_id
@@ -284,7 +295,7 @@ class SearchEngine:
                 .where(HistoricalResearchEventFeature.btc_trend == btc_trend)
             )
             count_result = await session.execute(count_stmt)
-            total = len(count_result.scalars().all())
+            total = count_result.scalar_one()
 
         return SearchResult(events=events, total_count=total)
 
@@ -331,11 +342,13 @@ class SearchEngine:
                 )
                 events.append(event)
 
-            count_stmt = select(HistoricalResearchListing).where(
+            count_stmt = select(func.count()).select_from(
+                HistoricalResearchListing
+            ).where(
                 HistoricalResearchListing.price_24h >= threshold
             )
             count_result = await session.execute(count_stmt)
-            total = len(count_result.scalars().all())
+            total = count_result.scalar_one()
 
         return SearchResult(events=events, total_count=total)
 
@@ -387,7 +400,7 @@ class SearchEngine:
                 events.append(event)
 
             count_stmt = (
-                select(HistoricalResearchEvent)
+                select(func.count()).select_from(HistoricalResearchEvent)
                 .join(
                     HistoricalResearchEventFeature,
                     HistoricalResearchEventFeature.event_id
@@ -396,6 +409,6 @@ class SearchEngine:
                 .where(HistoricalResearchEventFeature.exchange_tier == tier)
             )
             count_result = await session.execute(count_stmt)
-            total = len(count_result.scalars().all())
+            total = count_result.scalar_one()
 
         return SearchResult(events=events, total_count=total)

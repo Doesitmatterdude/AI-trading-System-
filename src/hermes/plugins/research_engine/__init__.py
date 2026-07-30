@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -193,8 +194,42 @@ class ResearchEnginePlugin(HermesPlugin):
             event, existing_sources=[]
         )
 
-        # Step 2: Quality check (dedup key)
+        # Step 2: Quality checks
         dedup_key = f"{event.token_symbol}:{event.event_type}:{event.event_date}"
+
+        # Check for invalid symbol
+        if self._quality_checker.check_invalid_symbol(event.token_symbol):
+            logger.warning(
+                "Event rejected by quality check (invalid symbol): %s",
+                event.token_symbol,
+            )
+            # Still persist but with lower confidence
+            event = ResearchEvent(
+                event_type=event.event_type,
+                token_symbol=event.token_symbol,
+                title=event.title,
+                description=event.description,
+                event_date=event.event_date,
+                source=event.source,
+                confidence=Decimal("0.1"),
+                raw_data=event.raw_data,
+            )
+
+        # Check for corrupted record
+        record_dict = {
+            "title": event.title,
+            "token_symbol": event.token_symbol,
+            "event_date": event.event_date,
+        }
+        corrupted_fields = self._quality_checker.check_corrupted_record(
+            record_dict
+        )
+        if corrupted_fields:
+            logger.warning(
+                "Event has corrupted fields %s: %s",
+                corrupted_fields,
+                event.title,
+            )
 
         # Step 3: Persist
         event_id = await self._persistence.persist_event(event)

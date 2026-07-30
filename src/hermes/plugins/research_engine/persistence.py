@@ -65,7 +65,8 @@ class ResearchPersistence:
         Creates an HistoricalResearchEvent ORM record. If a market
         context is provided, persists it as well.
 
-        Idempotent: handles IntegrityError without crashing.
+        Idempotent: handles IntegrityError by querying for the existing
+        record and returning its actual ID.
 
         Args:
             event: ResearchEvent dataclass to persist.
@@ -97,6 +98,26 @@ class ResearchPersistence:
                     await session.flush()
                 except IntegrityError:
                     await session.rollback()
+                    # Query for the existing record to return its actual ID
+                    existing = await session.execute(
+                        select(HistoricalResearchEvent).where(
+                            HistoricalResearchEvent.token_symbol
+                            == event.token_symbol,
+                            HistoricalResearchEvent.event_type
+                            == str(event.event_type),
+                            HistoricalResearchEvent.title == event.title,
+                        ).limit(1)
+                    )
+                    existing_record = existing.scalar_one_or_none()
+                    if existing_record is not None:
+                        logger.warning(
+                            "Duplicate event skipped: %s %s (existing ID: %s)",
+                            event.event_type,
+                            event.token_symbol,
+                            str(existing_record.id),
+                        )
+                        return str(existing_record.id)
+
                     logger.warning(
                         "Duplicate event skipped: %s %s",
                         event.event_type,

@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Implement the Market Snapshot Engine, Data Validation Engine, and Quality Checks system. The market snapshot captures full market context whenever any event is recorded. The validation engine cross-checks data from multiple sources and assigns confidence scores. Quality checks detect duplicates, missing data, outliers, and corrupted records.",
+  "status": "completed",
+  "steps": [
+    "1. Create src/hermes/plugins/research_engine/market_snapshot.py - MarketSnapshotCollector class that captures: BTC price, ETH price, total crypto market cap, BTC dominance, fear & greed index, funding rates (JSONB dict), open interest, stablecoin market cap, average funding, volatility, total volume, BTC trend, ETH trend, altcoin trend. Uses CCXT for price data (mocked in tests). Has methods: capture_snapshot() -> MarketSnapshotData dataclass, and persist_snapshot(session) to store in HistoricalMarketSnapshot table. Trend calculation uses simple 7-day SMA comparison (above = bullish, below = bearish).",
+    "2. Create src/hermes/plugins/research_engine/validation.py - DataValidator class implementing: validate_event(event) -> ValidationResult (with confidence_score 0.0-1.0 and validation_status: validated/unvalidated/conflicting/rejected). Implements cross-source validation logic: if 2+ independent sources agree -> confidence >= 0.8, if single source -> confidence 0.5, if sources conflict -> confidence based on source reliability ranking. Never overwrites historical data - creates new version with incremented version field. Maintains source reliability scores (exchange official > RSS > web scrape). Quality check methods: detect_duplicates(event) using composite key matching, detect_missing_fields(event) checking required fields per event type, detect_outliers(value, field_name) using IQR method on historical values, detect_invalid_symbols(symbol) against known exchange pairs.",
+    "3. Create src/hermes/plugins/research_engine/quality.py - QualityChecker class with methods: check_duplicate(record, table) -> bool, check_missing_timestamps(record) -> list[str], check_price_outlier(price, symbol, exchange) -> bool (>5 std devs from recent mean), check_volume_outlier(volume, symbol) -> bool, check_corrupted_record(record) -> list[str] identifying null required fields and impossible values (negative prices, future dates, etc), check_invalid_symbol(symbol) -> bool against regex pattern and known symbol format.",
+    "4. Create src/hermes/plugins/research_engine/persistence.py - ResearchPersistence class (following pattern from event_persistence/pipeline.py) with methods: persist_event(event_dataclass, market_snapshot) -> UUID, persist_listing(listing_data) -> UUID, persist_market_snapshot(snapshot) -> UUID, update_validation_status(event_id, result), get_or_create_event(dedup_key) for idempotent writes. Uses get_session() context manager.",
+    "5. Create tests/plugins/test_research_engine.py with test classes: TestMarketSnapshotCollector (test snapshot capture with mocked CCXT, test trend calculation logic, test persistence mapping), TestDataValidator (test multi-source validation confidence scoring, test single source scores 0.5, test conflict detection, test version history preservation), TestQualityChecker (test duplicate detection, test outlier detection with IQR, test missing field detection, test invalid symbol detection, test corrupted record detection). Follow the run_async() + mock pattern from test_volume_collector.py."
+  ],
+  "acceptance_criteria": [
+    "MarketSnapshotCollector.capture_snapshot() returns dataclass with all 15 market context fields",
+    "DataValidator assigns confidence >= 0.8 when 2+ sources agree",
+    "DataValidator assigns confidence = 0.5 for single-source events",
+    "DataValidator never overwrites - creates versioned records",
+    "QualityChecker.check_duplicate() returns True for existing records with matching composite key",
+    "QualityChecker.check_price_outlier() detects values >5 std devs from mean",
+    "QualityChecker.check_corrupted_record() catches negative prices and future dates",
+    "ResearchPersistence.persist_event() is idempotent (no duplicate inserts)",
+    "All tests follow run_async() pattern and mock external dependencies",
+    "AST validation passes for all new files"
+  ],
+  "verification": [
+    "Run: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "Run: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
+  ],
+  "blocked_reason": null,
+  "findings": "All 4 source files and 1 test file created successfully. AST validation passes for both src/ and tests/ directories. Commit a068136 on feature/stage2.5-research-engine branch. The IntegrityError import from sqlalchemy.exc was needed in the test file for the idempotent write test case."
+}

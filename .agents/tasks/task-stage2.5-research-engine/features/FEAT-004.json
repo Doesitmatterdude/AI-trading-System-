@@ -1,0 +1,34 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "Implement the Backfill Engine, Feature Engineering Engine, and Search Engine. The backfill engine is resumable and tracks progress. Feature engineering generates deterministic features for every event. The search engine provides fast indexed queries across all historical data.",
+  "status": "completed",
+  "steps": [
+    "1. Create src/hermes/plugins/research_engine/backfill.py - BackfillEngine class implementing: create_task(task_name, exchange, event_type, start_date, end_date) -> BackfillTask, resume_task(task_id) (queries HistoricalBackfillStatus for last_processed_date and continues from there), run_task(task) async generator yielding batches (uses batch_size from config), update_progress(task_id, last_processed, processed_count), mark_complete(task_id), mark_failed(task_id, error). Key design: uses HistoricalBackfillStatus table for persistence, increments resumed_count on resume, uses composite key deduplication to prevent duplicate records on re-runs, processes in configurable batch sizes.",
+    "2. Create src/hermes/plugins/research_engine/features.py - FeatureEngineer class implementing compute_features(event, market_snapshot) -> dict that generates ALL deterministic features: days_since_launch (from token first listing date), market_cap_category (micro/small/mid/large/mega based on thresholds), fdv_ratio (fdv/market_cap), liquidity_score (volume_24h/market_cap), exchange_tier (tier1/tier2/tier3 based on exchange name mapping), btc_trend (from market snapshot btc_trend field), volume_change (percentage change from 24h ago), volatility (from recent price std dev / mean), event_type (from event category), sector (from token metadata), blockchain (from token metadata), community_score (placeholder 0.0 for now - will come from social data in future), developer_activity (placeholder 0.0 - will come from GitHub in future). Also: persist_features(event_id, features_dict) writes to HistoricalEventFeature table. Exchange tier mapping: tier1=[binance,coinbase,kraken], tier2=[okx,bybit,kucoin,upbit], tier3=[gate.io,mexc,bitget,bithumb].",
+    "3. Create src/hermes/plugins/research_engine/search.py - SearchEngine class implementing: search(query: SearchQuery) -> list[SearchResult] that builds SQLAlchemy queries dynamically based on SearchQuery dataclass fields. Supports filters: by_exchange(name), by_event_type(type), by_token(symbol), by_date_range(start, end), by_sector(sector), by_market_condition(bull/bear/neutral - uses BTC trend from market snapshot), by_min_gain(percentage - filters listings where price_24h > threshold), by_exchange_tier(tier), combine_filters(AND logic). Returns SearchResult with event data + market context. Implements pagination (offset/limit). Query builder pattern - each filter adds a WHERE clause. Uses SQLAlchemy select() with dynamic .where() chaining.",
+    "4. Create src/hermes/plugins/research_engine/collectors/__init__.py and src/hermes/plugins/research_engine/collectors/base.py - BaseCollector ABC with collect(exchange, start_date, end_date) -> AsyncGenerator[ResearchEvent], and concrete stubs for each exchange. Create src/hermes/plugins/research_engine/collectors/listing_collector.py - ListingCollector that uses CCXT to fetch historical listing data from exchange APIs (markets endpoint + announcement page scraping pattern). Uses feedparser for RSS announcement feeds. Each collector method returns ResearchEvent dataclass instances.",
+    "5. Create the main plugin class src/hermes/plugins/research_engine/__init__.py - ResearchEnginePlugin(HermesPlugin) that orchestrates all components: initializes MarketSnapshotCollector, DataValidator, QualityChecker, BackfillEngine, FeatureEngineer, SearchEngine. start() begins scheduled snapshot collection and processes backfill queue. Provides public API methods: submit_event(event), search(query), start_backfill(params), get_backfill_status(task_id). Wire the pipeline: event -> validate -> quality check -> persist -> capture market snapshot -> compute features -> index for search.",
+    "6. Create tests/plugins/test_research_backfill.py - TestBackfillEngine (test create task, test resume from last checkpoint, test deduplication on re-run, test batch processing, test mark complete/failed, test resumed_count increment). Create tests/plugins/test_research_features.py - TestFeatureEngineer (test market_cap_category thresholds, test exchange_tier mapping for all 11 exchanges, test fdv_ratio calculation, test liquidity_score, test days_since_launch). Create tests/plugins/test_research_search.py - TestSearchEngine (test filter by exchange, test filter by event type, test combined filters, test pagination, test market condition filter, test min gain filter). All tests use run_async() + mock pattern."
+  ],
+  "acceptance_criteria": [
+    "BackfillEngine.resume_task() continues from last_processed_date stored in DB",
+    "BackfillEngine tracks progress with processed_records count and resumed_count",
+    "BackfillEngine prevents duplicate records using composite key deduplication",
+    "FeatureEngineer.compute_features() returns dict with all 13 feature fields",
+    "Exchange tier mapping covers all 11 exchanges correctly",
+    "Market cap categories have defined thresholds (micro < 10M, small < 100M, mid < 1B, large < 10B, mega >= 10B)",
+    "SearchEngine supports all filter types: exchange, event_type, token, date_range, sector, market_condition, min_gain",
+    "SearchEngine implements pagination with offset/limit",
+    "ResearchEnginePlugin extends HermesPlugin with all lifecycle methods",
+    "ResearchEnginePlugin.start() processes both scheduled snapshots and backfill queue",
+    "All test files pass AST validation",
+    "Tests cover core logic paths (resume, dedup, tier mapping, filter combination)"
+  ],
+  "verification": [
+    "Run: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "Run: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
+  ],
+  "blocked_reason": null,
+  "findings": "All 10 files created and pass AST validation. BackfillEngine uses composite dedup key (exchange:token:date:type). FeatureEngineer covers all 11 exchanges in tier mapping. SearchEngine uses dynamic .where() chaining with .offset()/.limit() pagination. ResearchEnginePlugin extends HermesPlugin ABC with snapshot loop via asyncio.create_task. Used dataclasses.replace for immutable FeatureVector update in plugin __init__.py."
+}

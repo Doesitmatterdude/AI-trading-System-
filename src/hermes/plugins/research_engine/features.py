@@ -299,6 +299,11 @@ class FeatureEngineer:
     ) -> float:
         """Get volume change percentage from market context.
 
+        Computes the percentage change relative to previous volume.
+        If previous_volume is available in the market context's data,
+        the formula is: ((current - previous) / previous) * 100.
+        Otherwise returns 0.0.
+
         Args:
             market_context: Optional market context.
 
@@ -308,9 +313,20 @@ class FeatureEngineer:
         if market_context is None:
             return 0.0
 
-        if market_context.total_volume is not None:
-            # Return as float, derived from context
-            return float(market_context.total_volume)
+        if market_context.total_volume is None:
+            return 0.0
+
+        current_volume = float(market_context.total_volume)
+
+        # Look for previous volume in market context to compute percentage
+        # The previous_volume may be stored alongside the snapshot data
+        # If not available, we cannot compute a meaningful percentage change
+        if hasattr(market_context, "previous_volume") and market_context.previous_volume is not None:
+            previous = float(market_context.previous_volume)
+            if previous > 0:
+                return ((current_volume - previous) / previous) * 100.0
+
+        # Without a reference point, return 0.0 (no change measurable)
         return 0.0
 
     def _compute_volatility(

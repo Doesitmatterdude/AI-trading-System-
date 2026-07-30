@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from hermes.database.models import HistoricalPrice, HistoricalVolume
+from hermes.database.session import get_session
 
 from .models import CollectionResult, PriceSnapshot
 
@@ -152,6 +153,9 @@ class CollectionPersistence:
     ) -> tuple[int, int]:
         """Persist a CollectionResult to the database.
 
+        Uses get_session() for consistent session management with
+        auto-commit on success and auto-rollback on failure.
+
         Args:
             result: The CollectionResult to persist.
             token_id: Optional foreign key to tokens table.
@@ -170,27 +174,17 @@ class CollectionPersistence:
 
         prices, volumes = self.result_to_orm_models(result, token_id)
 
-        async with self._session_factory() as session:
-            try:
-                for price in prices:
-                    session.add(price)
-                for volume in volumes:
-                    session.add(volume)
-                await session.commit()
-                logger.info(
-                    "Persisted %d prices and %d volumes for %s/%s",
-                    len(prices),
-                    len(volumes),
-                    result.exchange,
-                    result.pair,
-                )
-                return len(prices), len(volumes)
-            except Exception as e:
-                await session.rollback()
-                logger.error(
-                    "Failed to persist collection result for %s/%s: %s",
-                    result.exchange,
-                    result.pair,
-                    str(e),
-                )
-                raise
+        async with get_session(self._session_factory) as session:
+            for price in prices:
+                session.add(price)
+            for volume in volumes:
+                session.add(volume)
+
+        logger.info(
+            "Persisted %d prices and %d volumes for %s/%s",
+            len(prices),
+            len(volumes),
+            result.exchange,
+            result.pair,
+        )
+        return len(prices), len(volumes)

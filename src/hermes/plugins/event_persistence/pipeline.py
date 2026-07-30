@@ -11,12 +11,12 @@ This is a NO LLM zone - purely deterministic logic.
 
 from __future__ import annotations
 
-import json
 import logging
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hermes.database.models import Event, ExchangeListing, Token
@@ -61,6 +61,9 @@ class EventPipeline:
         2. ExchangeListing record for the trading pair
         3. Event record logging the listing
 
+        If the ExchangeListing already exists (duplicate listing event),
+        logs a warning and skips without raising.
+
         Args:
             listing: The detected listing event.
         """
@@ -86,6 +89,18 @@ class EventPipeline:
                     raw_data=listing.raw_market_data,
                 )
                 session.add(exchange_listing)
+
+                # Flush to detect unique constraint violations early
+                try:
+                    await session.flush()
+                except IntegrityError:
+                    logger.warning(
+                        "Duplicate listing skipped: %s on %s (token_id=%s)",
+                        listing.trading_pair,
+                        listing.exchange,
+                        token.id,
+                    )
+                    return
 
                 # Create Event
                 event = Event(
@@ -273,6 +288,11 @@ class EventPipeline:
     ) -> Token:
         """Find an existing token by symbol or create a new one.
 
+        Handles race conditions where concurrent processes may attempt
+        to create the same token simultaneously. On IntegrityError
+        during flush, re-queries to find the token created by another
+        process.
+
         Args:
             session: Active database session.
             symbol: Token symbol (e.g., 'BTC').
@@ -293,7 +313,24 @@ class EventPipeline:
                 is_active=True,
             )
             session.add(token)
-            await session.flush()
-            logger.info("Created new token: %s (id=%d)", symbol, token.id)
+            try:
+                await session.flush()
+            except IntegrityError:
+                # Another concurrent process created the same token;
+                # rollback the failed flush and re-query
+                await session.rollback()
+                result = await session.execute(
+                    select(Token).where(Token.symbol == symbol).limit(1)
+                )
+                token = result.scalar_one_or_none()
+                if token is None:
+                    raise
+                logger.warning(
+                    "Token %s created concurrently, using existing (id=%d)",
+                    symbol,
+                    token.id,
+                )
+            else:
+                logger.info("Created new token: %s (id=%d)", symbol, token.id)
 
         return token

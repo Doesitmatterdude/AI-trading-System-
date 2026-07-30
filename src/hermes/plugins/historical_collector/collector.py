@@ -255,13 +255,16 @@ class PriceCollector:
     def finalize_collection(self, task_id: str) -> CollectionResult | None:
         """Finalize and return the collection result for a task.
 
+        Removes the result from active tracking after finalization to
+        prevent memory leaks in long-running instances.
+
         Args:
             task_id: The task identifier.
 
         Returns:
             The finalized CollectionResult, or None if not found.
         """
-        result = self._active_results.get(task_id)
+        result = self._active_results.pop(task_id, None)
         if result:
             result.finalize()
             logger.info(

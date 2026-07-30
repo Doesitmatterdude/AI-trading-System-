@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "feat",
   "description": "Implement the Research Notebook Engine (src/hermes/plugins/research_engine/notebook.py) with built-in experiment classes and comprehensive tests. This depends on FEAT-001 and FEAT-002 (metrics, regime, similarity, confidence).",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create src/hermes/plugins/research_engine/notebook.py with: ExperimentResult dataclass (hypothesis: str, methodology: str, results: dict[str, Any], metrics: list[MetricResult], conclusion: str), ResearchExperiment ABC with abstract run() -> ExperimentResult method. Built-in experiments: ExchangeComparisonExperiment (compares outcomes between two exchanges using SearchEngine), RegimeComparisonExperiment (compares event outcomes across market regimes using MarketRegimeEngine), EventTypeAnalysisExperiment (analyzes outcomes for a specific EventCategory), ThresholdFilterExperiment (finds events meeting a numeric threshold, e.g. gains > 20%). All experiments use SearchEngine for data retrieval and MetricsRegistry for computing results. Use structlog. NO LLM calls.",
     "Create tests/plugins/test_research_notebook.py with comprehensive tests: test ExchangeComparisonExperiment with mocked search results, test RegimeComparisonExperiment with mocked regime labels, test EventTypeAnalysisExperiment with mocked events, test ThresholdFilterExperiment with various thresholds, test edge cases (no matching events, single event, equal comparisons). Follow the run_async() and mock pattern from test_research_features.py.",

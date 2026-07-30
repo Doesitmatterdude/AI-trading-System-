@@ -1,0 +1,34 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Implement the Source Reliability Engine (src/hermes/plugins/research_engine/source_reliability.py), its unit tests (tests/plugins/test_source_reliability_engine.py), and ADR (docs/adr/ADR-011-source-reliability.md). This engine dynamically scores every data source based on historical accuracy, timeliness, coverage, false positive rate, and consistency, with exponential decay weighting for recent performance.",
+  "status": "pending",
+  "steps": [
+    "Create src/hermes/plugins/research_engine/source_reliability.py with: (a) SourceValidationRecord dataclass (source_id: str, source_type: str, event_reported: bool, event_validated: bool, report_timestamp: datetime, validation_timestamp: datetime | None, is_false_positive: bool, contradicts_reliable: bool), (b) SourceReliabilityScore dataclass with all fields from spec (source_id, source_type, reliability_score, accuracy_rate, timeliness_score, coverage_rate, false_positive_rate, consistency_score, sample_size, last_updated, trend), (c) SourceReliabilityEngine class.",
+    "Implement SourceReliabilityEngine with: __init__(decay_factor: float = 0.95, min_sample_size: int = 5), compute_reliability(records: list[SourceValidationRecord], total_events: int | None = None) -> list[SourceReliabilityScore] that groups records by source_id, computes per-source metrics with exponential decay weighting.",
+    "Implement scoring factors: (a) accuracy_rate = validated_count / total_reported (with decay weighting recent records more), (b) timeliness_score = normalized average time-to-report (earlier = higher score, scale 0-1), (c) coverage_rate = events_reported_by_source / total_events, (d) false_positive_rate = false_positives / total_reported, (e) consistency_score = 1.0 - (contradictions / total_reported). Combined reliability_score = weighted average of all 5 factors, clamped to [0.0, 1.0].",
+    "Implement trend detection: compare recent reliability (last 25% of records) vs overall. If recent > overall + 0.05: 'improving'. If recent < overall - 0.05: 'degrading'. Otherwise: 'stable'.",
+    "Implement get_rankings() -> list[SourceReliabilityScore] sorted by reliability_score descending, and detect_degrading(threshold: float = 0.5) -> list[SourceReliabilityScore] returning sources below threshold or with 'degrading' trend.",
+    "Follow existing patterns: module-level logger = get_logger(module='source_reliability'), full type hints, docstrings, NO LLM imports.",
+    "Create tests/plugins/test_source_reliability_engine.py with test classes: (a) TestAccuracyRate - correct computation with various validated/rejected mixes, (b) TestTimeliness - sources reporting faster get higher scores, (c) TestCoverage - coverage rate computed correctly, (d) TestFalsePositiveRate - false positives detected, (e) TestConsistency - contradictions reduce score, (f) TestTrendDetection - improving/stable/degrading detection, (g) TestEdgeCases - empty records, single record, all false positives, zero total events, (h) TestBoundary - scores clamped to 0.0-1.0, (i) TestRankings - sorted output, (j) TestDegrading - degrading sources detected, (k) TestNoLLM - verify no LLM imports.",
+    "Create docs/adr/ADR-011-source-reliability.md following ADR-006 format."
+  ],
+  "acceptance_criteria": [
+    "src/hermes/plugins/research_engine/source_reliability.py passes AST parse",
+    "tests/plugins/test_source_reliability_engine.py passes AST parse",
+    "docs/adr/ADR-011-source-reliability.md exists with proper ADR format",
+    "SourceReliabilityScore has all fields from specification",
+    "Engine supports exponential decay weighting for recent performance",
+    "Trend detection works (improving/stable/degrading)",
+    "No LLM imports in source_reliability.py",
+    "Tests cover all edge cases specified"
+  ],
+  "verification": [
+    "python3 -c \"import ast; ast.parse(open('src/hermes/plugins/research_engine/source_reliability.py').read())\"",
+    "python3 -c \"import ast; ast.parse(open('tests/plugins/test_source_reliability_engine.py').read())\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

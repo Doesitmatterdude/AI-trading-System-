@@ -1,0 +1,32 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Implement the Event Impact Engine (src/hermes/plugins/research_engine/impact.py), its comprehensive unit tests (tests/plugins/test_impact_engine.py), and the ADR (docs/adr/ADR-009-event-impact-scoring.md). This engine quantifies historical price impact per event type with statistics grouped by event category, exchange tier, and market regime. It integrates with the existing ConfidenceEngine for sample-size-based confidence scoring.",
+  "status": "in_progress",
+  "steps": [
+    "Create src/hermes/plugins/research_engine/impact.py with: (a) HistoricalOutcome dataclass (event_type: EventCategory, exchange_tier: int, market_regime: str, return_1h: float, return_4h: float, return_24h: float, return_7d: float), (b) EventImpactProfile dataclass with all fields specified in the requirements (event_type, sample_size, avg_return_1h/4h/24h/7d, median_return_24h, std_dev_24h, win_rate_24h, max_impact, min_impact, impact_by_tier, impact_by_regime, confidence), (c) EventImpactEngine class with compute_profiles(outcomes: list[HistoricalOutcome]) -> list[EventImpactProfile] method that groups by event_type, computes statistics per group, cross-references exchange tier and market regime, and uses ConfidenceEngine for confidence scoring.",
+    "Follow the pattern from similarity.py and confidence.py: module-level logger = get_logger(module='event_impact'), class with __init__ that logs initialization, main compute method with full type hints and docstrings.",
+    "Implement statistics computation: mean, median (using statistics.median), stdev (using statistics.stdev with fallback for n<2), win_rate as percentage of positive return_24h values, max/min from return_24h values.",
+    "Implement impact_by_tier: group outcomes by exchange_tier within each event_type, compute avg return_24h per tier. Implement impact_by_regime: group by market_regime within each event_type, compute avg return_24h per regime.",
+    "Use ConfidenceEngine._compute_sample_size_factor pattern (log2 scaling) for confidence based on sample_size. Instantiate confidence inline or accept a ConfidenceEngine instance.",
+    "Create tests/plugins/test_impact_engine.py following the pattern in test_similarity_engine.py and test_confidence_engine.py: class-based test organization, run_async() helper, _make_outcome() helper function. Test cases: (a) single event type with multiple outcomes computes correct avg/median/std/win_rate, (b) multiple event types produce separate profiles, (c) empty input returns empty list, (d) single outcome (std_dev edge case), (e) all same values, (f) impact_by_tier correctness, (g) impact_by_regime correctness, (h) confidence scales with sample size, (i) win_rate boundary (all positive, all negative, mixed), (j) verify no LLM imports in the module.",
+    "Create docs/adr/ADR-009-event-impact-scoring.md following the format of ADR-006-similarity-engine.md (Status: Accepted, Context, Decision, Consequences sections)."
+  ],
+  "acceptance_criteria": [
+    "src/hermes/plugins/research_engine/impact.py passes AST parse without errors",
+    "tests/plugins/test_impact_engine.py passes AST parse without errors",
+    "docs/adr/ADR-009-event-impact-scoring.md exists with proper ADR format",
+    "EventImpactProfile dataclass has all required fields from the specification",
+    "EventImpactEngine.compute_profiles accepts list of HistoricalOutcome and returns list of EventImpactProfile",
+    "No imports of openai, anthropic, langchain, or any LLM library exist in impact.py",
+    "Tests cover edge cases: empty data, single event, all same values, zero sample size"
+  ],
+  "verification": [
+    "python3 -c \"import ast; ast.parse(open('src/hermes/plugins/research_engine/impact.py').read())\"",
+    "python3 -c \"import ast; ast.parse(open('tests/plugins/test_impact_engine.py').read())\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

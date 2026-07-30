@@ -1,0 +1,7 @@
+{
+  "task_id": "task-stage3b-intelligence-layer",
+  "task_description": "Implement Stage 3B Intelligence Layer: Event Impact Engine, Source Reliability Engine, and Correlation Engine. All are deterministic Python with no LLM calls. Includes comprehensive tests and ADRs.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

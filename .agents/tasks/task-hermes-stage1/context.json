@@ -1,0 +1,26 @@
+{
+  "project_type": "Python async application - Crypto Event Intelligence Platform",
+  "language": "Python 3.12",
+  "build_system": "pip with pyproject.toml, Docker Compose for services",
+  "test_framework": "pytest with pytest-asyncio for async tests",
+  "build_command": "python3.12 -m pip install -e '.[dev]' && python3.12 -m mypy src/",
+  "test_command": "python3.12 -m pytest tests/ -v",
+  "verification_instructions": "1. Install package in dev mode. 2. Run ruff check. 3. Run mypy type check. 4. Run pytest. 5. Validate Docker Compose config.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "1. python3.12 -m pip install -e '.[dev]' 2. Copy .env.example to .env 3. docker compose up -d postgres (when compose available)",
+  "environment_constraints": "Python 3.12 available via pyenv. Docker available but docker-compose CLI not installed - will create docker-compose.yml for documentation and future use. PostgreSQL not running locally - tests will use mocks/SQLite for unit tests. Network: OPEN_INTERNET - can install any packages.",
+  "contribution_requirements": "Type hints on all functions. Async IO for I/O operations. pytest for tests. ruff + black for formatting. mypy for type checking. Secrets via .env files. No hardcoded credentials. Modular plugin architecture.",
+  "key_patterns": "Greenfield - establishing patterns: Plugin architecture with Hermes Core as the base. Each plugin is a separate module under src/hermes/plugins/. Configuration via pydantic-settings. Async throughout with asyncio.",
+  "relevant_files": [
+    "pyproject.toml",
+    "docker-compose.yml",
+    "src/hermes/__init__.py",
+    "src/hermes/core/__init__.py",
+    "src/hermes/plugins/__init__.py",
+    "src/hermes/plugins/exchange_monitor/__init__.py",
+    "src/hermes/database/schema.py",
+    "src/hermes/database/models.py",
+    "tests/conftest.py"
+  ],
+  "directory_structure": "src/hermes/ - main package. src/hermes/core/ - core framework. src/hermes/plugins/ - plugin modules. src/hermes/database/ - DB models and migrations. tests/ - pytest tests. docs/ - architecture documentation. docker/ - Dockerfiles."
+}

@@ -1,0 +1,38 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Create the complete project scaffolding: repository structure, pyproject.toml with all dependencies, Docker Compose configuration with PostgreSQL, configuration system, database models with SQLAlchemy async, and the plugin architecture base classes.",
+  "status": "pending",
+  "steps": [
+    "Create the directory structure: src/hermes/__init__.py, src/hermes/core/__init__.py, src/hermes/core/config.py, src/hermes/core/plugin.py, src/hermes/database/__init__.py, src/hermes/database/models.py, src/hermes/database/session.py, src/hermes/database/migrations/, src/hermes/plugins/__init__.py, tests/__init__.py, tests/conftest.py, docker/",
+    "Create pyproject.toml with: project metadata, Python 3.12 requirement, dependencies (ccxt, asyncpg, sqlalchemy[asyncio], alembic, pydantic, pydantic-settings, aiohttp, feedparser, beautifulsoup4, pandas, pandas-ta, python-telegram-bot, playwright, structlog), dev dependencies (pytest, pytest-asyncio, pytest-cov, ruff, black, mypy, factory-boy, aiosqlite), build system config",
+    "Create docker-compose.yml with: PostgreSQL 16 service (port 5432, volume for data persistence, health check), Redis service (for caching/rate limiting), app service placeholder. Use environment variables from .env file.",
+    "Create docker/Dockerfile for the Python application: Python 3.12-slim base, install system deps, copy requirements, install package, set entrypoint",
+    "Create .env.example with all required environment variables: DATABASE_URL, REDIS_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, LOG_LEVEL, EXCHANGE_CHECK_INTERVAL_SECONDS",
+    "Create src/hermes/core/config.py using pydantic-settings BaseSettings to load all config from environment variables with sensible defaults",
+    "Create src/hermes/core/plugin.py with abstract base class HermesPlugin defining: name, version, initialize(), start(), stop(), health_check() methods. All async.",
+    "Create src/hermes/database/models.py with SQLAlchemy 2.0 async models for ALL tables: tokens, events, exchange_listings, token_unlocks, token_burns, mainnet_events, partnerships, governance, historical_prices, historical_volumes, historical_predictions, alerts. Use proper column types, indexes, foreign keys, and created_at/updated_at timestamps on every table.",
+    "Create src/hermes/database/session.py with async engine creation, session factory, and a get_session async context manager",
+    "Create tests/conftest.py with pytest fixtures: async event loop, in-memory SQLite async engine for testing, session fixture, sample data factories",
+    "Create .gitignore for Python projects (include .env, __pycache__, .venv, .mypy_cache, .pytest_cache, dist/, *.egg-info/)",
+    "Create README.md with project overview, quick start, and links to docs/"
+  ],
+  "acceptance_criteria": [
+    "python3.12 -m pip install -e '.[dev]' succeeds without errors",
+    "python3.12 -m ruff check src/ tests/ passes",
+    "python3.12 -m mypy src/ passes (or has only minor third-party stub issues)",
+    "python3.12 -m pytest tests/ -v runs successfully (even if no tests yet beyond conftest)",
+    "docker-compose.yml is valid YAML with postgres and redis services defined",
+    "All 12 database tables are defined in models.py with timestamps",
+    "Plugin base class is abstract and defines the required interface"
+  ],
+  "verification": [
+    "Run: python3.12 -m pip install -e '.[dev]' and confirm exit code 0",
+    "Run: python3.12 -m ruff check src/ tests/ and confirm no errors",
+    "Run: python3.12 -m pytest tests/ -v and confirm passes",
+    "Run: python3.12 -c 'from hermes.core.config import Settings; print(Settings)' to confirm import works",
+    "Run: python3.12 -c 'from hermes.database.models import Token, Event, ExchangeListing; print(\"Models OK\")' to confirm models import"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

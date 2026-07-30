@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-001",
+  "type": "docs",
+  "description": "Create the full architecture document, folder structure specification, database schema design, development roadmap, and installation guide for the Hermes Crypto Intelligence Platform.",
+  "status": "in_progress",
+  "steps": [
+    "Create docs/ARCHITECTURE.md with: system overview, plugin architecture diagram (text-based), component descriptions (Exchange Monitor, Event Intelligence, Market Intelligence, Historical Database, AI Decision Engine, Telegram Alert Agent, Dashboard), data flow, LLM usage policy (less than 5% of workflow), NO LLM zones list, LLM zones list",
+    "Create docs/DATABASE_SCHEMA.md with full PostgreSQL schema for tables: tokens, events, exchange_listings, token_unlocks, token_burns, mainnet_events, partnerships, governance, historical_prices, historical_volumes, historical_predictions, alerts. All tables must have timestamps.",
+    "Create docs/DEVELOPMENT_ROADMAP.md with 5 stages: Stage 1 (Repository, Docker, PostgreSQL, CCXT, Exchange Monitor), Stage 2 (Historical Collector, Price Collector, Volume Collector), Stage 3 (Backtesting with Freqtrade + VectorBT), Stage 4 (AI Decision Engine), Stage 5 (Dashboard)",
+    "Create docs/INSTALLATION.md with step-by-step setup guide covering: prerequisites, clone, virtual env, pip install, .env configuration, Docker Compose usage, database initialization, running the app, running tests",
+    "Create docs/TESTING_STRATEGY.md covering: unit tests with pytest, integration tests, mocking strategy for external APIs, test fixtures, CI pipeline recommendations"
+  ],
+  "acceptance_criteria": [
+    "docs/ARCHITECTURE.md exists and covers all components listed in the architecture spec",
+    "docs/DATABASE_SCHEMA.md exists with CREATE TABLE statements for all 12 tables",
+    "docs/DEVELOPMENT_ROADMAP.md exists with all 5 stages",
+    "docs/INSTALLATION.md exists with clear step-by-step instructions",
+    "docs/TESTING_STRATEGY.md exists"
+  ],
+  "verification": [
+    "ls docs/ confirms all 5 documentation files exist",
+    "grep -l 'exchange_listings' docs/DATABASE_SCHEMA.md confirms schema coverage",
+    "grep -l 'NO LLM' docs/ARCHITECTURE.md confirms LLM policy is documented"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

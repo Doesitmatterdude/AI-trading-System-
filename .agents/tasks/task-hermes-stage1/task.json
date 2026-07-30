@@ -1,0 +1,7 @@
+{
+  "task_id": "task-hermes-stage1",
+  "task_description": "Build Stage 1 of Hermes Crypto Intelligence Platform: Architecture documentation, repository structure with Docker/PostgreSQL setup, CCXT integration, and Exchange Monitor plugin. This is a greenfield Python 3.12 async project with plugin architecture.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

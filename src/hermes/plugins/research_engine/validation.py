@@ -9,6 +9,7 @@ This is a NO LLM zone - purely deterministic Python.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
@@ -23,6 +24,21 @@ SOURCE_RELIABILITY: dict[str, float] = {
     "web_scrape": 0.5,
     "social": 0.3,
 }
+
+
+@dataclass
+class ContentValidationResult:
+    """Result of comparing content fields between two events.
+
+    Holds per-field comparison results and an overall content match score.
+    """
+
+    content_match_score: float
+    matching_fields: list[str] = field(default_factory=list)
+    mismatching_fields: list[str] = field(default_factory=list)
+    discrepancies: list[str] = field(default_factory=list)
+    is_validated: bool = False
+    needs_review: bool = False
 
 
 class DataValidator:
@@ -239,3 +255,118 @@ class DataValidator:
             Reliability weight between 0.0 and 1.0.
         """
         return self.source_reliability.get(source, 0.5)
+
+    def validate_content(
+        self,
+        event: ResearchEvent,
+        reference_events: list[ResearchEvent],
+    ) -> ContentValidationResult:
+        """Validate an event by comparing actual field values with reference events.
+
+        Compares key fields (title, event_date, description, token_symbol)
+        between the event and reference events. Calculates a content_match_score
+        as the ratio of matching fields to total compared fields.
+
+        Rules:
+        - content_match_score >= 0.8: mark as validated
+        - content_match_score < 0.5: mark as needs_review with discrepancies
+
+        Args:
+            event: The research event to validate.
+            reference_events: Previously recorded events to compare against.
+
+        Returns:
+            ContentValidationResult with per-field comparison details.
+        """
+        if not reference_events:
+            return ContentValidationResult(
+                content_match_score=0.0,
+                needs_review=True,
+                discrepancies=["No reference events available for comparison"],
+            )
+
+        # Compare against the first reference event that shares the same
+        # token_symbol and event_type (most relevant comparison)
+        best_score = 0.0
+        best_result: ContentValidationResult | None = None
+
+        for ref in reference_events:
+            result = self._compare_events(event, ref)
+            if result.content_match_score > best_score:
+                best_score = result.content_match_score
+                best_result = result
+
+        if best_result is None:
+            return ContentValidationResult(
+                content_match_score=0.0,
+                needs_review=True,
+                discrepancies=["No comparable reference events found"],
+            )
+
+        # Apply validation rules
+        if best_result.content_match_score >= 0.8:
+            best_result.is_validated = True
+            best_result.needs_review = False
+        elif best_result.content_match_score < 0.5:
+            best_result.is_validated = False
+            best_result.needs_review = True
+        else:
+            best_result.is_validated = False
+            best_result.needs_review = False
+
+        return best_result
+
+    def _compare_events(
+        self,
+        event: ResearchEvent,
+        reference: ResearchEvent,
+    ) -> ContentValidationResult:
+        """Compare two events field-by-field and compute a match score.
+
+        Compares: title, event_date, description, token_symbol.
+        Only compares fields where both events have non-None values.
+
+        Args:
+            event: The event being validated.
+            reference: The reference event to compare against.
+
+        Returns:
+            ContentValidationResult with field comparison details.
+        """
+        fields_to_compare = ["title", "event_date", "description", "token_symbol"]
+        matching: list[str] = []
+        mismatching: list[str] = []
+        discrepancies: list[str] = []
+        compared = 0
+
+        for field_name in fields_to_compare:
+            event_val = getattr(event, field_name, None)
+            ref_val = getattr(reference, field_name, None)
+
+            # Skip fields where either value is None
+            if event_val is None or ref_val is None:
+                continue
+
+            compared += 1
+
+            if event_val == ref_val:
+                matching.append(field_name)
+            else:
+                mismatching.append(field_name)
+                discrepancies.append(
+                    f"Field '{field_name}' differs: "
+                    f"event='{event_val}' vs reference='{ref_val}'"
+                )
+
+        # Calculate score as ratio of matching fields
+        if compared == 0:
+            score = 0.0
+        else:
+            score = len(matching) / compared
+
+        return ContentValidationResult(
+            content_match_score=score,
+            matching_fields=matching,
+            mismatching_fields=mismatching,
+            discrepancies=discrepancies,
+        )

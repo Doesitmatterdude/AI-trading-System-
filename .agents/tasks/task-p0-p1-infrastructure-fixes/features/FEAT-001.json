@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Create feature branch and verify baseline code health via AST validation. Since PyPI is blocked, we cannot install dependencies or run pytest/ruff/mypy. Validation is limited to AST parsing of all .py files.",
+  "status": "completed",
+  "steps": [
+    "Create branch feature/p0-p1-infrastructure-fixes from current HEAD (feature/stage2.5-research-engine)",
+    "Run AST validation: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "Run AST validation on tests: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\"",
+    "Verify both pass without errors"
+  ],
+  "acceptance_criteria": [
+    "Branch feature/p0-p1-infrastructure-fixes exists and is checked out",
+    "All .py files in src/ and tests/ parse without AST errors"
+  ],
+  "verification": [
+    "git branch --show-current outputs feature/p0-p1-infrastructure-fixes",
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\" succeeds",
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\" succeeds"
+  ],
+  "blocked_reason": null,
+  "findings": "Branch feature/p0-p1-infrastructure-fixes created from HEAD of feature/stage2.5-research-engine (e8907e3). AST validation passed for all .py files in src/ and tests/ with zero errors. PyPI is blocked (403 proxy) so no packages were installed; validation was purely AST-based as planned."
+}

@@ -183,11 +183,16 @@ class ResearchEnginePlugin(HermesPlugin):
         if not self._initialized:
             await self.initialize()
 
-        assert self._validator is not None
-        assert self._quality_checker is not None
-        assert self._persistence is not None
-        assert self._snapshot_collector is not None
-        assert self._feature_engineer is not None
+        if self._validator is None:
+            raise RuntimeError("Validator not initialized. Call initialize() first.")
+        if self._quality_checker is None:
+            raise RuntimeError("QualityChecker not initialized. Call initialize() first.")
+        if self._persistence is None:
+            raise RuntimeError("Persistence not initialized. Call initialize() first.")
+        if self._snapshot_collector is None:
+            raise RuntimeError("SnapshotCollector not initialized. Call initialize() first.")
+        if self._feature_engineer is None:
+            raise RuntimeError("FeatureEngineer not initialized. Call initialize() first.")
 
         # Step 1: Validate
         validation_result = self._validator.validate_event(
@@ -261,7 +266,8 @@ class ResearchEnginePlugin(HermesPlugin):
         if not self._initialized:
             await self.initialize()
 
-        assert self._search_engine is not None
+        if self._search_engine is None:
+            raise RuntimeError("SearchEngine not initialized. Call initialize() first.")
         return await self._search_engine.search(query)
 
     async def start_backfill(
@@ -287,7 +293,8 @@ class ResearchEnginePlugin(HermesPlugin):
         if not self._initialized:
             await self.initialize()
 
-        assert self._backfill_engine is not None
+        if self._backfill_engine is None:
+            raise RuntimeError("BackfillEngine not initialized. Call initialize() first.")
 
         task = self._backfill_engine.create_task(
             task_name=task_name,
@@ -315,7 +322,8 @@ class ResearchEnginePlugin(HermesPlugin):
         if not self._initialized:
             await self.initialize()
 
-        assert self._backfill_engine is not None
+        if self._backfill_engine is None:
+            raise RuntimeError("BackfillEngine not initialized. Call initialize() first.")
         return await self._backfill_engine.resume_task(task_id)
 
     async def _snapshot_loop(self) -> None:
@@ -323,7 +331,8 @@ class ResearchEnginePlugin(HermesPlugin):
 
         Runs every snapshot_interval seconds while the plugin is running.
         """
-        assert self._snapshot_collector is not None
+        if self._snapshot_collector is None:
+            raise RuntimeError("SnapshotCollector not initialized. Call initialize() first.")
 
         while self._running:
             try:

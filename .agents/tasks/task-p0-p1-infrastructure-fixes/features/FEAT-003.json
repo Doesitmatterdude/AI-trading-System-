@@ -1,0 +1,55 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Implement P1 MessageBus abstraction and create Architecture Decision Records (ADRs). The MessageBus ensures Hermes never depends directly on Redis Streams - all inter-module communication goes through the MessageBus ABC.",
+  "status": "completed",
+  "steps": [
+    "STEP 1 - Create MessageBus abstraction (src/hermes/core/bus.py - NEW FILE): Define abstract base class MessageBus with methods: async publish(channel: str, message: dict[str, Any]) -> None, async subscribe(channel: str, handler: Callable) -> None, async unsubscribe(channel: str) -> None, async start() -> None, async stop() -> None, async health_check() -> bool. Use ABC + abstractmethod pattern consistent with HermesPlugin.",
+
+    "STEP 2 - Implement InMemoryBus (src/hermes/core/bus.py): Implement InMemoryBus(MessageBus) that stores subscribers as dict[str, list[Callable]]. publish() calls all handlers for the channel. subscribe() appends handler. unsubscribe() removes all handlers for channel. start()/stop() manage running state. health_check() returns True if started. This is the default for testing and single-process mode.",
+
+    "STEP 3 - Implement RedisStreamsBus (src/hermes/core/bus.py): Implement RedisStreamsBus(MessageBus) that wraps redis.asyncio for Redis Streams. __init__(redis_url: str, consumer_group: str = 'hermes', consumer_name: str | None = None). publish() uses XADD. subscribe() tracks channels and starts consumer tasks. stop() cancels consumer tasks. health_check() pings Redis. Import redis.asyncio conditionally with try/except ImportError for graceful degradation.",
+
+    "STEP 4 - Export from core (src/hermes/core/__init__.py): Export MessageBus, InMemoryBus, RedisStreamsBus from hermes.core.",
+
+    "STEP 5 - Create tests/test_message_bus.py: Test InMemoryBus publish/subscribe flow. Test multiple subscribers on same channel. Test unsubscribe removes handlers. Test publish to channel with no subscribers does not error. Test RedisStreamsBus init and health_check (mock redis). Use run_async() helper pattern from existing tests.",
+
+    "STEP 6 - Create docs/adr/ directory and ADR-001-postgresql.md: Title: Use PostgreSQL as primary datastore. Status: Accepted. Context: Need ACID-compliant, scalable relational store for event data. Decision: PostgreSQL 16 with asyncpg driver. Consequences: Requires managed DB in production, enables complex queries, supports JSONB for flexible data.",
+
+    "STEP 7 - Create docs/adr/ADR-002-message-bus-abstraction.md: Title: MessageBus abstraction over transport layer. Status: Accepted. Context: System must not depend on specific message broker. Decision: ABC MessageBus with InMemoryBus, RedisStreamsBus implementations, future NATS/Kafka. Consequences: Testable without infrastructure, swappable transports, slight overhead from abstraction.",
+
+    "STEP 8 - Create docs/adr/ADR-003-deterministic-first.md: Title: Deterministic-first architecture for all data processing. Status: Accepted. Context: Collectors, validation, persistence, feature engineering, research calculations must produce reproducible results. Decision: No LLM in data pipeline. Only deterministic Python for all non-explanation components. Consequences: Reproducible results, testable, auditable, no API cost in critical path.",
+
+    "STEP 9 - Create docs/adr/ADR-004-no-llm-collectors.md: Title: No LLM usage in collectors or data pipeline. Status: Accepted. Context: Data integrity requires deterministic collection and validation. Decision: LLM only for decision explanation and natural language reports. All collectors, validation, persistence, feature engineering, statistics, indicators use pure Python. Consequences: Lower cost, reproducible data, no hallucination risk in data layer.",
+
+    "STEP 10 - Create docs/adr/ADR-005-event-bus-pattern.md: Title: Event-driven architecture via MessageBus. Status: Accepted. Context: Plugins must communicate without tight coupling. Decision: All inter-plugin communication through MessageBus channels. Plugins publish events, other plugins subscribe. Consequences: Loose coupling, easy to add new plugins, testable in isolation with InMemoryBus.",
+
+    "STEP 11 - Update pyproject.toml: Ensure structlog and redis are in dependencies (they already are). Add alembic.ini reference to project metadata if needed."
+  ],
+  "acceptance_criteria": [
+    "src/hermes/core/bus.py exists with MessageBus ABC, InMemoryBus, and RedisStreamsBus classes",
+    "MessageBus has publish, subscribe, unsubscribe, start, stop, health_check abstract methods",
+    "InMemoryBus implements all methods with in-memory dict storage",
+    "RedisStreamsBus implements all methods using redis.asyncio (with conditional import)",
+    "tests/test_message_bus.py exists with comprehensive tests for InMemoryBus",
+    "docs/adr/ directory exists with ADR-001 through ADR-005",
+    "Each ADR follows the standard format: Title, Status, Context, Decision, Consequences",
+    "All new .py files pass AST validation"
+  ],
+  "verification": [
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\" succeeds",
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\" succeeds",
+    "test -f src/hermes/core/bus.py",
+    "test -f tests/test_message_bus.py",
+    "test -f docs/adr/ADR-001-postgresql.md",
+    "test -f docs/adr/ADR-002-message-bus-abstraction.md",
+    "test -f docs/adr/ADR-003-deterministic-first.md",
+    "test -f docs/adr/ADR-004-no-llm-collectors.md",
+    "test -f docs/adr/ADR-005-event-bus-pattern.md",
+    "grep -c 'class MessageBus' src/hermes/core/bus.py returns 1",
+    "grep -c 'class InMemoryBus' src/hermes/core/bus.py returns 1",
+    "grep -c 'class RedisStreamsBus' src/hermes/core/bus.py returns 1"
+  ],
+  "blocked_reason": null,
+  "findings": "All steps completed successfully. MessageBus ABC follows same pattern as HermesPlugin (ABC + abstractmethod). InMemoryBus supports both async and sync handlers. RedisStreamsBus uses conditional import of redis.asyncio with try/except ImportError. pyproject.toml already had structlog>=24.0.0 and redis>=5.0.0 in dependencies, no changes needed. All 5 ADRs created in docs/adr/ directory. AST validation passes for all src/ and tests/ files."
+}

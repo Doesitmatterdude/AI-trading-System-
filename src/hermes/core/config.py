@@ -1,5 +1,7 @@
 """Configuration management using pydantic-settings."""
 
+from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -59,6 +61,7 @@ class Settings(BaseSettings):
     debug: bool = False
 
 
+@lru_cache(maxsize=1)
 def get_settings() -> Settings:
     """Get application settings (cached singleton pattern)."""
     return Settings()

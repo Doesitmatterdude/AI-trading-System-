@@ -5,8 +5,10 @@ known markets to identify new listings, delistings, and trading pair changes.
 This is a NO LLM zone - purely deterministic logic.
 """
 
+import json
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from .exchanges import (
@@ -33,9 +35,16 @@ class ListingDetector:
     a previously stored snapshot to identify changes.
     """
 
-    def __init__(self) -> None:
-        """Initialize the listing detector."""
+    def __init__(self, state_path: Path | None = None) -> None:
+        """Initialize the listing detector.
+
+        Args:
+            state_path: Optional path to a JSON file for persisting
+                snapshot state across restarts. If None, state is
+                only kept in memory.
+        """
         self._previous_snapshots: dict[str, ExchangeMarketSnapshot] = {}
+        self._state_path = state_path
 
     @property
     def previous_snapshots(self) -> dict[str, ExchangeMarketSnapshot]:
@@ -52,6 +61,68 @@ class ListingDetector:
             snapshot: The market snapshot to store.
         """
         self._previous_snapshots[exchange_id] = snapshot
+
+    async def save_state(self, path: Path | None = None) -> None:
+        """Serialize current snapshots to a JSON file for restart persistence.
+
+        Writes the _previous_snapshots dict as JSON with markets data
+        and fetched_at ISO timestamps.
+
+        Args:
+            path: Path to write state to. Falls back to self._state_path.
+        """
+        target_path = path or self._state_path
+        if target_path is None:
+            return
+
+        state: dict[str, Any] = {}
+        for exchange_id, snapshot in self._previous_snapshots.items():
+            state[exchange_id] = {
+                "exchange": snapshot.exchange,
+                "markets": snapshot.markets,
+                "fetched_at": snapshot.fetched_at.isoformat(),
+                "market_count": snapshot.market_count,
+            }
+
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_text(json.dumps(state, indent=2))
+        logger.debug("Saved detector state to %s", target_path)
+
+    async def load_state(self, path: Path | None = None) -> None:
+        """Deserialize snapshots from a JSON file to restore state.
+
+        Reads a previously saved state file and restores
+        _previous_snapshots for continuity across restarts.
+
+        Args:
+            path: Path to read state from. Falls back to self._state_path.
+        """
+        target_path = path or self._state_path
+        if target_path is None:
+            return
+
+        if not target_path.exists():
+            logger.debug("No state file found at %s", target_path)
+            return
+
+        try:
+            raw = json.loads(target_path.read_text())
+            for exchange_id, data in raw.items():
+                fetched_at = datetime.fromisoformat(data["fetched_at"])
+                snapshot = ExchangeMarketSnapshot(
+                    exchange=data["exchange"],
+                    markets=data["markets"],
+                    fetched_at=fetched_at,
+                    market_count=data.get("market_count", len(data["markets"])),
+                )
+                self._previous_snapshots[exchange_id] = snapshot
+            logger.info(
+                "Loaded detector state: %d exchanges from %s",
+                len(self._previous_snapshots),
+                target_path,
+            )
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
+            logger.error("Failed to load state from %s: %s", target_path, e)
 
     def compare_markets(
         self,
@@ -177,6 +248,7 @@ class ListingDetector:
                 current_snapshot.market_count,
             )
             self._previous_snapshots[exchange_id] = current_snapshot
+            await self.save_state()
             return [], [], []
 
         # Compare and detect changes
@@ -188,6 +260,7 @@ class ListingDetector:
 
         # Update stored snapshot
         self._previous_snapshots[exchange_id] = current_snapshot
+        await self.save_state()
 
         return new_listings, delistings, changes
 

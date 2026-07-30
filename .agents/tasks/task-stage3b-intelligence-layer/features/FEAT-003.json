@@ -1,0 +1,34 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Implement the Correlation Engine (src/hermes/plugins/research_engine/correlation.py), its unit tests (tests/plugins/test_correlation_engine.py), and ADR (docs/adr/ADR-010-correlation-engine.md). This engine studies combinations of events and market conditions to find compound patterns, computing lift over baseline and statistical significance.",
+  "status": "completed",
+  "steps": [
+    "Create src/hermes/plugins/research_engine/correlation.py with: (a) CorrelationEvent dataclass (event_type: str, market_regime: str, exchange_tier: int, sector: str | None, blockchain: str | None, return_24h: float), (b) CorrelationResult dataclass with all fields from spec (factors, sample_size, avg_return, win_rate, baseline_avg_return, baseline_win_rate, lift, statistical_significance, confidence), (c) CorrelationMatrix dataclass (factor_pair: tuple[str, str], correlation_coefficient: float, sample_size: int), (d) CorrelationEngine class.",
+    "Implement CorrelationEngine with __init__(min_sample_size: int = 10) and methods: (a) compute_correlation(events: list[CorrelationEvent], factors: dict[str, str]) -> CorrelationResult - filters events matching ALL factors, computes stats, compares to baseline (all events of same event_type), computes lift = ((avg_return - baseline_avg_return) / abs(baseline_avg_return)) * 100 if baseline != 0 else 0. Statistical significance = sample_size >= min_sample_size AND abs(avg_return - baseline_avg_return) > std_dev of baseline.",
+    "Implement find_top_correlations(events: list[CorrelationEvent], max_factors: int = 3, top_n: int = 10) -> list[CorrelationResult] that generates 2-factor and 3-factor combinations from the data, computes correlation for each, and returns top N by absolute lift.",
+    "Implement compute_correlation_matrix(events: list[CorrelationEvent], factor_names: list[str]) -> list[CorrelationMatrix] that for each pair of factor names, computes the Pearson correlation coefficient between factor presence and return_24h (encode factor values as numeric categories, compute correlation with returns).",
+    "Follow existing patterns: module-level logger = get_logger(module='correlation_engine'), full type hints, docstrings, NO LLM imports. Use statistics module for std dev computations.",
+    "Create tests/plugins/test_correlation_engine.py with test classes: (a) TestBasicCorrelation - 2-factor query returns correct results, (b) Test3FactorCorrelation - 3-factor filtering works, (c) TestLiftComputation - lift calculated correctly (positive and negative), (d) TestStatisticalSignificance - significance flag correct based on sample size and effect size, (e) TestTopCorrelations - returns sorted by lift, (f) TestCorrelationMatrix - coefficient computation, (g) TestEdgeCases - empty events, no matching events, single event, all same returns, (h) TestBoundary - confidence clamped 0-1, (i) TestMinSampleSize - configurable threshold respected, (j) TestNoLLM - verify no LLM imports.",
+    "Create docs/adr/ADR-010-correlation-engine.md following ADR-006 format."
+  ],
+  "acceptance_criteria": [
+    "src/hermes/plugins/research_engine/correlation.py passes AST parse",
+    "tests/plugins/test_correlation_engine.py passes AST parse",
+    "docs/adr/ADR-010-correlation-engine.md exists with proper ADR format",
+    "CorrelationResult has all fields from specification",
+    "Engine supports 2-factor and 3-factor correlations",
+    "Lift computation compares filtered set against baseline",
+    "Statistical significance requires min sample size AND effect > 1 std dev",
+    "No LLM imports in correlation.py",
+    "Tests cover all edge cases specified"
+  ],
+  "verification": [
+    "python3 -c \"import ast; ast.parse(open('src/hermes/plugins/research_engine/correlation.py').read())\"",
+    "python3 -c \"import ast; ast.parse(open('tests/plugins/test_correlation_engine.py').read())\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
+  ],
+  "blocked_reason": null,
+  "findings": "Implementation complete. All AST validations pass for both src/ and tests/. No LLM imports detected. Followed existing patterns from impact.py and source_reliability.py for engine structure, confidence scoring (log2 scaling), and test organization."
+}

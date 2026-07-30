@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Implement the Volume Collector plugin with anomaly detection - tracks volume data for monitored tokens, detects volume spikes/anomalies using statistical methods (z-score, rolling averages), and persists to the HistoricalVolume ORM model. Also implements the Event Persistence Pipeline that bridges ALL Stage 1 detector dataclasses (DetectedListing, DetectedDelisting, TradingPairChange) to their corresponding PostgreSQL ORM models (ExchangeListing, Event, Token).",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create src/hermes/plugins/volume_collector/__init__.py with VolumeCollectorPlugin extending HermesPlugin. Monitors volume for tracked tokens on configurable intervals.",
     "Create src/hermes/plugins/volume_collector/models.py with dataclass models: VolumeDataPoint (exchange, pair, volume, volume_usd, trade_count, timestamp), VolumeAnomaly (pair, exchange, anomaly_type, z_score, baseline_volume, current_volume, detected_at). Follow the dataclass pattern from exchange_monitor/models.py.",
@@ -34,5 +34,5 @@
     "python3 -c \"import ast; ast.parse(open('src/hermes/core/config.py').read())\""
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All files parse cleanly with ast.parse(). Volume collector uses pure Python math (z-score) with collections.deque for rolling window. Event persistence pipeline uses get_session() context manager pattern. Config settings added to Settings class with HERMES_ prefix."
 }

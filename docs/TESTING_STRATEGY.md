@@ -27,6 +27,18 @@ tests/
 │   ├── test_database_models.py
 │   ├── test_decision_engine.py
 │   └── test_telegram_agent.py
+├── llm/                        # Stage 4A: network blocked by autouse fixture,
+│   ├── conftest.py             #   MockProvider only, zero credit cost
+│   ├── test_no_network.py
+│   ├── test_router.py
+│   ├── test_provider.py
+│   ├── test_real_providers.py
+│   ├── test_prompts.py
+│   ├── test_cache.py
+│   ├── test_budget.py
+│   ├── test_fallback.py
+│   ├── test_llm_end_to_end.py
+│   └── test_secret_hygiene.py
 ├── integration/
 │   ├── conftest.py             # Integration-specific fixtures (real DB)
 │   ├── test_exchange_api.py
@@ -201,6 +213,31 @@ def mock_llm_response():
         ],
     }
 ```
+
+#### tests/llm/ - enforced offline, MockProvider only (Stage 4A)
+
+Every test under `tests/llm/` uses `hermes.llm.provider.MockProvider`, whose
+`cost_usd` is hard-coded to `0.0`. That is not left to convention:
+
+- `tests/llm/conftest.py` installs an **autouse, function-scoped** fixture that patches
+  `socket.socket.connect`, `socket.socket.connect_ex` and `socket.create_connection` to
+  raise `AssertionError("network access is forbidden in LLM tests")`. A real provider
+  accidentally wired into a test fails loudly instead of spending credits.
+  `tests/llm/test_no_network.py` proves the guard bites.
+- The same conftest clears the `get_settings` `lru_cache` around every test, so a
+  `HERMES_LLM_*` environment override cannot leak into another test.
+- The vendor SDKs are an optional `llm` extra and are not installed in CI, so
+  `AnthropicProvider` / `OpenAIProvider` raise `RuntimeError` before any network use.
+  Their behaviour is asserted structurally (AST scan for lazy imports, signature scan
+  for credential parameters, exact price-table arithmetic), never by a live call.
+- Log assertions use a `RecordingLogger` that replaces a module's `logger`, rather than
+  `caplog`. Under the offline `structlog` stub, records reach stdlib logging; an
+  unconfigured real `structlog` in CI writes to stdout instead. Patching the module
+  logger asserts the production call site in both environments. `caplog` is still used
+  for negative assertions, which hold either way.
+
+What still requires a real provider, an installed SDK, a live key or CI is listed in
+`docs/adr/ADR-017-llm-provider-abstraction.md` under Consequences.
 
 ## Test Fixtures
 

@@ -121,8 +121,11 @@ Each stage produces working, testable functionality before moving to the next.
 - [ ] Historical event comparison system
 - [ ] Probability scoring model
 - [ ] Confidence calibration based on backtest results
-- [ ] LLM integration for reasoning (minimal, under 5% budget)
-- [ ] Deterministic fallback for all LLM operations
+- [x] LLM integration for reasoning (minimal, under 5% budget) — Stage 4A: vendor-neutral
+      `hermes.llm` layer (ADR-017), smallest-capable-tier routing, versioned prompts,
+      response cache, latching credit breaker (ADR-018). The Decision Engine that
+      consumes it is Stage 4B and is **not** done.
+- [x] Deterministic fallback for all LLM operations — `hermes.llm.fallback.render_explanation_deterministically`
 - [ ] Prediction storage and tracking
 - [ ] Model accuracy evaluation pipeline
 - [ ] Telegram Alert Agent integration

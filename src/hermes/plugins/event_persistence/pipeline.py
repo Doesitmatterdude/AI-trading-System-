@@ -12,6 +12,7 @@ This is a NO LLM zone - purely deterministic logic.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select, update
@@ -28,6 +29,10 @@ from hermes.plugins.exchange_monitor.models import (
 
 logger = logging.getLogger(__name__)
 
+#: Default window in which an identical event is treated as a duplicate.
+#: See :class:`EventPipeline` for why duplicate suppression is time-windowed.
+DEFAULT_DEDUP_WINDOW_SECONDS = 86_400
+
 
 class EventPipeline:
     """Pipeline that converts detector dataclasses to ORM records.
@@ -38,19 +43,36 @@ class EventPipeline:
     - TradingPairChange -> Event
 
     All operations are transactional per event.
+
+    **Duplicate suppression.** The ``events`` table carries no unique
+    constraint and deliberately still does not (see TECH_DEBT.md TD-20 for the
+    decision record). An event's identity is
+    ``(event_type, source, title, description)``; its ``event_date`` is the
+    wall-clock moment of *detection*, so it differs every time the same
+    real-world event is re-detected. A database unique constraint would
+    therefore have to either include ``event_date``, in which case it never
+    matches a duplicate, or exclude it, in which case it permanently forbids
+    legitimate recurrence such as delist -> relist -> delist. "Duplicate" is
+    inherently time-windowed and is enforced here instead: before inserting,
+    the pipeline probes for an identical event already recorded within
+    ``dedup_window_seconds``, and skips the insert if it finds one.
     """
 
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession] | None = None,
+        dedup_window_seconds: int = DEFAULT_DEDUP_WINDOW_SECONDS,
     ) -> None:
         """Initialize the pipeline.
 
         Args:
             session_factory: Optional async session factory. If None,
                 uses the default from get_session().
+            dedup_window_seconds: How far back to look for an identical event
+                before inserting a new one. Set to 0 to disable the probe.
         """
         self._session_factory = session_factory
+        self._dedup_window_seconds = dedup_window_seconds
 
     async def process_listing(self, listing: DetectedListing) -> None:
         """Convert a DetectedListing to ORM records.
@@ -66,8 +88,27 @@ class EventPipeline:
         Args:
             listing: The detected listing event.
         """
+        title = f"New listing: {listing.trading_pair} on {listing.exchange}"
+        description = (
+            f"Token {listing.symbol} listed as {listing.trading_pair} "
+            f"on {listing.exchange}. "
+            f"Spot: {listing.spot_enabled}, "
+            f"Futures: {listing.futures_enabled}."
+        )
+        source = f"exchange_monitor:{listing.exchange}"
+
         try:
             async with get_session(self._session_factory) as session:
+                if await self._is_duplicate_event(
+                    session,
+                    event_type="new_listing",
+                    source=source,
+                    title=title,
+                    description=description,
+                    event_date=listing.detected_at,
+                ):
+                    return
+
                 # Find or create the Token
                 token = await self._find_or_create_token(
                     session,
@@ -106,14 +147,9 @@ class EventPipeline:
                 event = Event(
                     token_id=token.id,
                     event_type="new_listing",
-                    title=f"New listing: {listing.trading_pair} on {listing.exchange}",
-                    description=(
-                        f"Token {listing.symbol} listed as {listing.trading_pair} "
-                        f"on {listing.exchange}. "
-                        f"Spot: {listing.spot_enabled}, "
-                        f"Futures: {listing.futures_enabled}."
-                    ),
-                    source=f"exchange_monitor:{listing.exchange}",
+                    title=title,
+                    description=description,
+                    source=source,
                     severity="high",
                     confidence_score=Decimal("0.9500"),
                     event_date=listing.detected_at,
@@ -153,8 +189,27 @@ class EventPipeline:
         Args:
             delisting: The detected delisting event.
         """
+        title = f"Delisting: {delisting.trading_pair} from {delisting.exchange}"
+        description = (
+            f"Token {delisting.symbol} delisted "
+            f"({delisting.trading_pair}) from {delisting.exchange}. "
+            f"Was spot: {delisting.was_spot}, "
+            f"Was futures: {delisting.was_futures}."
+        )
+        source = f"exchange_monitor:{delisting.exchange}"
+
         try:
             async with get_session(self._session_factory) as session:
+                if await self._is_duplicate_event(
+                    session,
+                    event_type="delisting",
+                    source=source,
+                    title=title,
+                    description=description,
+                    event_date=delisting.detected_at,
+                ):
+                    return
+
                 # Find the token
                 token = await self._find_or_create_token(
                     session,
@@ -177,14 +232,9 @@ class EventPipeline:
                 event = Event(
                     token_id=token.id,
                     event_type="delisting",
-                    title=f"Delisting: {delisting.trading_pair} from {delisting.exchange}",
-                    description=(
-                        f"Token {delisting.symbol} delisted "
-                        f"({delisting.trading_pair}) from {delisting.exchange}. "
-                        f"Was spot: {delisting.was_spot}, "
-                        f"Was futures: {delisting.was_futures}."
-                    ),
-                    source=f"exchange_monitor:{delisting.exchange}",
+                    title=title,
+                    description=description,
+                    source=source,
                     severity="high",
                     confidence_score=Decimal("0.9500"),
                     event_date=delisting.detected_at,
@@ -222,8 +272,26 @@ class EventPipeline:
         Args:
             change: The detected trading pair change.
         """
+        title = f"Change: {change.trading_pair} on {change.exchange} " f"- {change.change_type}"
+        description = (
+            f"Trading pair {change.trading_pair} on {change.exchange} "
+            f"changed {change.change_type}: "
+            f"'{change.old_value}' -> '{change.new_value}'."
+        )
+        source = f"exchange_monitor:{change.exchange}"
+
         try:
             async with get_session(self._session_factory) as session:
+                if await self._is_duplicate_event(
+                    session,
+                    event_type="trading_pair_change",
+                    source=source,
+                    title=title,
+                    description=description,
+                    event_date=change.detected_at,
+                ):
+                    return
+
                 # Extract base symbol from pair
                 base_symbol = (
                     change.trading_pair.split("/")[0]
@@ -242,16 +310,9 @@ class EventPipeline:
                 event = Event(
                     token_id=token.id,
                     event_type="trading_pair_change",
-                    title=(
-                        f"Change: {change.trading_pair} on {change.exchange} "
-                        f"- {change.change_type}"
-                    ),
-                    description=(
-                        f"Trading pair {change.trading_pair} on {change.exchange} "
-                        f"changed {change.change_type}: "
-                        f"'{change.old_value}' -> '{change.new_value}'."
-                    ),
-                    source=f"exchange_monitor:{change.exchange}",
+                    title=title,
+                    description=description,
+                    source=source,
                     severity="medium",
                     confidence_score=Decimal("0.9000"),
                     event_date=change.detected_at,
@@ -279,6 +340,65 @@ class EventPipeline:
                 str(e),
             )
             raise
+
+    async def _is_duplicate_event(
+        self,
+        session: AsyncSession,
+        event_type: str,
+        source: str,
+        title: str,
+        description: str,
+        event_date: datetime,
+    ) -> bool:
+        """Report whether an identical event was already recorded recently.
+
+        The identity is ``(event_type, source, title, description)``, all of
+        which are derived deterministically from the detected event, restricted
+        to events whose ``event_date`` falls within ``dedup_window_seconds``
+        before ``event_date``. That window is what makes a re-detection after a
+        restart, a rolled-back state file or a second collector process
+        idempotent, while still allowing the same event to legitimately recur
+        later. See the class docstring for why this is not a unique constraint.
+
+        Args:
+            session: Active database session.
+            event_type: The event type that would be written.
+            source: The event source that would be written.
+            title: The event title that would be written.
+            description: The event description that would be written.
+            event_date: Detection timestamp of the incoming event.
+
+        Returns:
+            True if an identical recent event exists and the write should be
+            skipped, False otherwise.
+        """
+        if self._dedup_window_seconds <= 0:
+            return False
+
+        window_start = event_date - timedelta(seconds=self._dedup_window_seconds)
+        result = await session.execute(
+            select(Event.id)
+            .where(
+                Event.event_type == event_type,
+                Event.source == source,
+                Event.title == title,
+                Event.description == description,
+                Event.event_date >= window_start,
+            )
+            .limit(1)
+        )
+        existing_id = result.scalar_one_or_none()
+
+        if existing_id is None:
+            return False
+
+        logger.info(
+            "Duplicate event suppressed (id=%s, type=%s): %s",
+            existing_id,
+            event_type,
+            title,
+        )
+        return True
 
     async def _find_or_create_token(
         self,

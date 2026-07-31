@@ -20,11 +20,12 @@ from hermes.plugins.exchange_monitor.models import (
     TradingPairChange,
 )
 
-from .pipeline import EventPipeline
+from .pipeline import DEFAULT_DEDUP_WINDOW_SECONDS, EventPipeline
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "DEFAULT_DEDUP_WINDOW_SECONDS",
     "EventPersistencePlugin",
     "EventPipeline",
 ]
@@ -46,6 +47,7 @@ class EventPersistencePlugin(HermesPlugin):
         self,
         session_factory: Any = None,
         exchange_monitor: Any = None,
+        dedup_window_seconds: int = DEFAULT_DEDUP_WINDOW_SECONDS,
     ) -> None:
         """Initialize the EventPersistencePlugin.
 
@@ -53,9 +55,12 @@ class EventPersistencePlugin(HermesPlugin):
             session_factory: Async session factory for database access.
             exchange_monitor: ExchangeMonitorPlugin instance to register
                 callbacks on.
+            dedup_window_seconds: Window in which an identical event is treated
+                as a duplicate and not written again.
         """
         self._session_factory = session_factory
         self._exchange_monitor = exchange_monitor
+        self._dedup_window_seconds = dedup_window_seconds
         self._pipeline: EventPipeline | None = None
         self._initialized = False
 
@@ -82,6 +87,7 @@ class EventPersistencePlugin(HermesPlugin):
         """
         self._pipeline = EventPipeline(
             session_factory=self._session_factory,
+            dedup_window_seconds=self._dedup_window_seconds,
         )
 
         # Register callbacks on the exchange monitor

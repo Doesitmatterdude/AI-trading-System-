@@ -20,6 +20,39 @@ def run_async(coro):  # noqa: ANN001, ANN201
     return asyncio.run(coro)
 
 
+def no_duplicate_result() -> MagicMock:
+    """A ``session.execute`` result meaning "no matching event row"."""
+    result = MagicMock()
+    result.scalar_one_or_none = MagicMock(return_value=None)
+    return result
+
+
+def make_execute_mock(token_result: Any, recorder: list[Any] | None = None) -> AsyncMock:
+    """Build a ``session.execute`` mock that answers both pipeline queries.
+
+    Every ``process_*`` method issues the duplicate-event probe
+    (``select(Event.id) ... limit(1)``) first and the token lookup afterwards.
+    The stub SQLAlchemy used offline makes the two statements indistinguishable
+    (both are the same permissive sentinel), so they are routed by call order:
+    call 1 is the probe and reports "no duplicate"; every later call is the
+    token lookup and returns ``token_result``.
+
+    Args:
+        token_result: Result object the token lookup should see.
+        recorder: Optional list that every executed statement is appended to.
+    """
+    probe_result = no_duplicate_result()
+    calls: list[int] = []
+
+    def _execute(stmt: Any) -> Any:
+        if recorder is not None:
+            recorder.append(stmt)
+        calls.append(1)
+        return probe_result if len(calls) == 1 else token_result
+
+    return AsyncMock(side_effect=_execute)
+
+
 # ---------------------------------------------------------------------------
 # Pipeline tests - listing to ORM conversion
 # ---------------------------------------------------------------------------
@@ -110,7 +143,7 @@ class TestEventPipelineListing:
             # Mock select to return existing token
             mock_result = MagicMock()
             mock_result.scalar_one_or_none = MagicMock(return_value=mock_token)
-            mock_session.execute = AsyncMock(return_value=mock_result)
+            mock_session.execute = make_execute_mock(mock_result)
 
             mock_session_ctx = AsyncMock()
             mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
@@ -156,7 +189,7 @@ class TestEventPipelineListing:
 
             mock_result = MagicMock()
             mock_result.scalar_one_or_none = MagicMock(return_value=mock_token)
-            mock_session.execute = AsyncMock(return_value=mock_result)
+            mock_session.execute = make_execute_mock(mock_result)
 
             mock_session_ctx = AsyncMock()
             mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
@@ -219,13 +252,9 @@ class TestEventPipelineDelisting:
             mock_session.commit = AsyncMock()
             mock_session.rollback = AsyncMock()
 
-            async def mock_execute(stmt):
-                executed_stmts.append(stmt)
-                mock_result = MagicMock()
-                mock_result.scalar_one_or_none = MagicMock(return_value=mock_token)
-                return mock_result
-
-            mock_session.execute = mock_execute
+            token_result = MagicMock()
+            token_result.scalar_one_or_none = MagicMock(return_value=mock_token)
+            mock_session.execute = make_execute_mock(token_result, recorder=executed_stmts)
 
             mock_session_ctx = AsyncMock()
             mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
@@ -271,7 +300,7 @@ class TestEventPipelineDelisting:
 
             mock_result = MagicMock()
             mock_result.scalar_one_or_none = MagicMock(return_value=mock_token)
-            mock_session.execute = AsyncMock(return_value=mock_result)
+            mock_session.execute = make_execute_mock(mock_result)
 
             mock_session_ctx = AsyncMock()
             mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
@@ -328,7 +357,7 @@ class TestEventPipelineChange:
 
             mock_result = MagicMock()
             mock_result.scalar_one_or_none = MagicMock(return_value=mock_token)
-            mock_session.execute = AsyncMock(return_value=mock_result)
+            mock_session.execute = make_execute_mock(mock_result)
 
             mock_session_ctx = AsyncMock()
             mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
@@ -376,7 +405,7 @@ class TestEventPipelineChange:
 
             mock_result = MagicMock()
             mock_result.scalar_one_or_none = MagicMock(return_value=mock_token)
-            mock_session.execute = AsyncMock(return_value=mock_result)
+            mock_session.execute = make_execute_mock(mock_result)
 
             mock_session_ctx = AsyncMock()
             mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)

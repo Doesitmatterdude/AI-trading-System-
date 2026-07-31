@@ -55,6 +55,27 @@ class Settings(BaseSettings):
     research_validation_min_sources: int = 2
     research_snapshot_interval_seconds: int = 300
 
+    # LLM (Stage 4A)
+    # Every field here is a scalar on purpose: the offline settings stub used when
+    # pydantic-settings is unavailable supports scalar fields only and no validators,
+    # so list-shaped settings are comma-separated strings parsed by the consumer
+    # (same precedent as historical_collector_intervals above).
+    llm_enabled: bool = False
+    llm_provider: str = "mock"
+    # Empty means "use the selected provider's default model for that tier".
+    llm_model_small: str = ""
+    llm_model_medium: str = ""
+    llm_model_large: str = ""
+    llm_total_credit_budget: float = 1900.0
+    llm_credits_per_usd: float = 1.0
+    llm_budget_warning_thresholds: str = "0.5,0.8,0.95"
+    llm_budget_reserve_fraction: float = 0.2
+    llm_cache_ttl_seconds: int = 86400
+    llm_cache_max_entries: int = 1000
+    llm_escalation_input_char_threshold: int = 8000
+    llm_anthropic_api_key: str = ""
+    llm_openai_api_key: str = ""
+
     # Application
     app_name: str = "Hermes Crypto Intelligence Platform"
     app_version: str = "0.1.0"

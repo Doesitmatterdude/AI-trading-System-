@@ -39,6 +39,20 @@ class TestProjectStructure:
         assert plugins_path.exists()
         assert (plugins_path / "__init__.py").exists()
 
+    def test_llm_package_exists(self):
+        """src/hermes/llm/ should contain the full Stage 4A cost-control layer."""
+        llm_path = pathlib.Path(__file__).parent.parent / "src" / "hermes" / "llm"
+        assert llm_path.exists()
+        for module in ("__init__", "provider", "router", "prompts", "cache", "budget"):
+            assert (llm_path / f"{module}.py").exists()
+
+    def test_llm_vendor_providers_are_separate_modules(self):
+        """Vendor SDKs live in their own modules and nowhere else."""
+        llm_path = pathlib.Path(__file__).parent.parent / "src" / "hermes" / "llm"
+        assert (llm_path / "anthropic_provider.py").exists()
+        assert (llm_path / "openai_provider.py").exists()
+        assert (llm_path / "fallback.py").exists()
+
     def test_docker_files_exist(self):
         """Docker configuration files should exist."""
         root = pathlib.Path(__file__).parent.parent

@@ -209,6 +209,40 @@ Every LLM call must:
 4. Use structured prompts to minimize token usage
 5. Be justified in code comments explaining why deterministic logic is insufficient
 
+### LLM Foundation (Stage 4A)
+
+`src/hermes/llm/` is the cost-control layer, built before anything that spends credits.
+It is **the only place a vendor SDK may appear**: `anthropic` may be named only in
+`hermes/llm/anthropic_provider.py` and `openai` only in
+`hermes/llm/openai_provider.py`, in both cases imported lazily inside the method that
+needs it. The SDKs are an optional `llm` extra in `pyproject.toml`, so neither CI nor
+the development sandbox installs them.
+
+| Module | Responsibility |
+|--------|----------------|
+| `router.py` | `ModelTier` / `TaskType` / `CallContext`, the task-to-tier map, escalation, and the loop/polling/scheduled prohibition |
+| `provider.py` | `LLMProvider` ABC, `MockProvider`, `LLMRequest` / `LLMResponse`, `compute_cache_key()` |
+| `anthropic_provider.py`, `openai_provider.py` | Real backends, lazy SDK import, price tables |
+| `prompts.py` | Versioned slot-filled templates, grounding instruction, Stage 3C `Explanation` seam |
+| `cache.py` | `LLMCache` ABC plus in-memory TTL + LRU implementation |
+| `budget.py` | Latching credit breaker, warning thresholds, protected reserve, `MetricsRegistry` metrics |
+| `fallback.py` | Deterministic LLM-free renderer (requirement #2 above) |
+
+Enforced in code, not by convention: the smallest capable tier per task (LARGE is
+unreachable without a logged escalation), refusal of LLM calls from loops, polling jobs,
+scheduled tasks and background tasks at both the router and the provider, and a hard
+credit cap that raises rather than warns.
+
+Configuration is the `HERMES_LLM_*` block in `src/hermes/core/config.py`;
+`HERMES_LLM_ENABLED` defaults to `false` and `HERMES_LLM_PROVIDER` to `mock`, so a
+fresh deployment spends nothing until switched on. See
+`docs/adr/ADR-017-llm-provider-abstraction.md` and
+`docs/adr/ADR-018-model-routing-and-cost-control.md`.
+
+Stage 4A adds the *ability* to call an LLM under strict cost control. It moves no
+existing deterministic logic into an LLM path: everything under
+`src/hermes/plugins/research_engine/` remains a NO LLM zone.
+
 ## Technology Stack
 
 | Category | Technology |

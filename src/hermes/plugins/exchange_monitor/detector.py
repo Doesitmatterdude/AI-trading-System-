@@ -5,8 +5,12 @@ known markets to identify new listings, delistings, and trading pair changes.
 This is a NO LLM zone - purely deterministic logic.
 """
 
+import asyncio
+import contextlib
 import json
 import logging
+import os
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -61,10 +65,17 @@ class ListingDetector:
         self._previous_snapshots[exchange_id] = snapshot
 
     async def save_state(self, path: Path | None = None) -> None:
-        """Serialize current snapshots to a JSON file for restart persistence.
+        """Atomically serialize current snapshots to a JSON file.
 
         Writes the _previous_snapshots dict as JSON with markets data
         and fetched_at ISO timestamps.
+
+        The write is atomic and does not block the event loop: the payload is
+        serialized and written to a temporary file in the target's own
+        directory, fsynced, and then moved over the target with
+        ``os.replace()`` -- all inside ``asyncio.to_thread``. A crash therefore
+        leaves either the previous complete state file or the new one, never a
+        truncated one that ``load_state`` cannot parse.
 
         Args:
             path: Path to write state to. Falls back to self._state_path.
@@ -73,8 +84,29 @@ class ListingDetector:
         if target_path is None:
             return
 
+        # Snapshot the dict before handing work to the thread so a concurrent
+        # detection cycle cannot mutate it mid-serialization.
+        snapshots = dict(self._previous_snapshots)
+
+        await asyncio.to_thread(self._write_state_file, target_path, snapshots)
+        logger.debug("Saved detector state to %s", target_path)
+
+    @staticmethod
+    def _write_state_file(
+        target_path: Path,
+        snapshots: dict[str, ExchangeMarketSnapshot],
+    ) -> None:
+        """Serialize snapshots and replace ``target_path`` atomically.
+
+        Runs on a worker thread (see :meth:`save_state`); every call here is
+        deliberately blocking.
+
+        Args:
+            target_path: Final destination of the state file.
+            snapshots: Snapshots to serialize, keyed by exchange id.
+        """
         state: dict[str, Any] = {}
-        for exchange_id, snapshot in self._previous_snapshots.items():
+        for exchange_id, snapshot in snapshots.items():
             state[exchange_id] = {
                 "exchange": snapshot.exchange,
                 "markets": snapshot.markets,
@@ -83,8 +115,25 @@ class ListingDetector:
             }
 
         target_path.parent.mkdir(parents=True, exist_ok=True)
-        target_path.write_text(json.dumps(state, indent=2))
-        logger.debug("Saved detector state to %s", target_path)
+        payload = json.dumps(state, indent=2)
+
+        # The temporary file must live in the target's directory: os.replace()
+        # is only atomic within a single filesystem.
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(target_path.parent),
+            prefix=f".{target_path.name}.",
+            suffix=".tmp",
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_name, target_path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_name)
+            raise
 
     async def load_state(self, path: Path | None = None) -> None:
         """Deserialize snapshots from a JSON file to restore state.
@@ -104,7 +153,7 @@ class ListingDetector:
             return
 
         try:
-            raw = json.loads(target_path.read_text())
+            raw = await asyncio.to_thread(self._read_state_file, target_path)
             for exchange_id, data in raw.items():
                 fetched_at = datetime.fromisoformat(data["fetched_at"])
                 snapshot = ExchangeMarketSnapshot(
@@ -121,6 +170,22 @@ class ListingDetector:
             )
         except (json.JSONDecodeError, KeyError, ValueError) as e:
             logger.error("Failed to load state from %s: %s", target_path, e)
+
+    @staticmethod
+    def _read_state_file(target_path: Path) -> dict[str, Any]:
+        """Read and parse the state file.
+
+        Runs on a worker thread (see :meth:`load_state`); the read is
+        deliberately blocking.
+
+        Args:
+            target_path: State file to read.
+
+        Returns:
+            The parsed state mapping.
+        """
+        parsed: dict[str, Any] = json.loads(target_path.read_text(encoding="utf-8"))
+        return parsed
 
     def compare_markets(
         self,

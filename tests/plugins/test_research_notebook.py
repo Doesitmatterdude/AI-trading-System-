@@ -587,25 +587,47 @@ class TestEdgeCases:
         assert result2.results["total_events"] == 1
 
     def test_no_llm_imports_in_notebook(self) -> None:
-        """Verify that the notebook module has no LLM or AI imports."""
-        import importlib
+        """AST scan to verify no LLM-related imports in notebook.py.
+
+        Uses the same AST + provider-name scan as ``test_replay_engine.py``. A
+        raw substring scan for ``"llm"`` cannot work: every NO LLM ZONE module
+        declares that fact in its own docstring.
+        """
+        import ast
         import inspect
 
         import hermes.plugins.research_engine.notebook as notebook_module
 
         source = inspect.getsource(notebook_module)
+        tree = ast.parse(source)
 
-        # Check for LLM-related imports or calls
-        forbidden_terms = [
+        forbidden_modules = {
             "openai",
             "anthropic",
             "langchain",
+            "transformers",
+            "torch",
+            "tensorflow",
             "llm",
-            "ChatGPT",
-            "GPT",
+            "gpt",
+            "chatgpt",
             "claude",
-        ]
-        for term in forbidden_terms:
-            assert term.lower() not in source.lower(), (
-                f"Found forbidden term '{term}' in notebook.py"
+            "gemini",
+        }
+
+        for node in ast.walk(tree):
+            imported: list[str] = []
+            if isinstance(node, ast.Import):
+                imported = [alias.name.lower() for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported = [node.module.lower()]
+            for module_name in imported:
+                assert not any(
+                    forbidden in module_name.split(".") for forbidden in forbidden_modules
+                ), f"Forbidden import found in notebook.py: {module_name}"
+
+        lowered = source.lower()
+        for provider in ("openai", "anthropic", "claude", "gemini", "chatgpt", "gpt-4"):
+            assert provider not in lowered, (
+                f"Forbidden provider reference found in notebook.py: {provider}"
             )

@@ -23,6 +23,10 @@ from hermes.core.logging import get_logger
 
 logger = get_logger(module="correlation_engine")
 
+#: Effect size, in standard errors of the mean, required to call a correlation
+#: statistically significant (~95% confidence for a two-sided comparison).
+SIGNIFICANCE_SIGMA = 2.0
+
 
 @dataclass
 class CorrelationEvent:
@@ -202,11 +206,22 @@ class CorrelationEngine:
             lift = 0.0
 
         # Statistical significance:
-        # Requires sample_size >= min_sample_size AND effect > 1 std dev
+        # Requires sample_size >= min_sample_size AND an effect larger than
+        # SIGNIFICANCE_SIGMA standard errors of the mean.
+        #
+        # Comparing the effect against the raw baseline standard deviation is
+        # not a significance test: it ignores sample size entirely, so a large,
+        # well-sampled effect gets reported as insignificant purely because the
+        # baseline is dispersed. The standard error of the mean
+        # (std_dev / sqrt(n)) is the correct denominator.
+        standard_error = (
+            baseline_std_dev / math.sqrt(sample_size) if sample_size > 0 else 0.0
+        )
         statistical_significance = (
             sample_size >= self._min_sample_size
-            and baseline_std_dev > 0.0
-            and abs(avg_return - baseline_avg_return) > baseline_std_dev
+            and standard_error > 0.0
+            and abs(avg_return - baseline_avg_return)
+            > SIGNIFICANCE_SIGMA * standard_error
         )
 
         # Confidence from sample size (log2 scaling pattern)

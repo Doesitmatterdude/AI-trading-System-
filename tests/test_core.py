@@ -161,8 +161,14 @@ class TestPlugin:
         assert plugin.stopped
 
 
+@pytest.mark.integration
 class TestModels:
-    """Tests for SQLAlchemy database models."""
+    """Tests for SQLAlchemy database models.
+
+    Marked ``integration``: these exercise the real SQLAlchemy declarative
+    mapping and an actual ``sqlite+aiosqlite`` engine, so they are skipped
+    whenever sqlalchemy is stubbed (see ``tests/stubs.py``).
+    """
 
     def test_all_tables_defined(self):
         """All 12 required tables should be defined in the Base metadata."""

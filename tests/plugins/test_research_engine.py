@@ -88,10 +88,10 @@ class TestMarketSnapshotCollector:
             mock_ccxt = MagicMock()
             mock_ccxt.binance = MagicMock(return_value=mock_exchange)
 
-            with patch(
-                "hermes.plugins.research_engine.market_snapshot.ccxt",
-                mock_ccxt,
-            ):
+            # capture_snapshot() imports ccxt.async_support lazily inside the
+            # function, so there is no module-level `ccxt` attribute to patch;
+            # patch the submodule on the ccxt package instead.
+            with patch("ccxt.async_support", mock_ccxt):
                 snapshot = await collector.capture_snapshot()
 
             # Verify all 15 fields are populated or intentionally None
@@ -564,6 +564,13 @@ class TestResearchPersistence:
                 source="exchange_official",
             )
 
+            # The duplicate lookup after the IntegrityError uses the *sync*
+            # Result API (scalar_one_or_none), so the result must be a
+            # MagicMock; an auto-specced AsyncMock child would return a
+            # coroutine here.
+            mock_result = MagicMock()
+            mock_result.scalar_one_or_none = MagicMock(return_value=None)
+
             mock_session = AsyncMock()
             mock_session.add = MagicMock()
             mock_session.flush = AsyncMock(
@@ -571,6 +578,7 @@ class TestResearchPersistence:
                     "duplicate", params=None, orig=Exception("dup")
                 )
             )
+            mock_session.execute = AsyncMock(return_value=mock_result)
             mock_session.commit = AsyncMock()
             mock_session.rollback = AsyncMock()
 

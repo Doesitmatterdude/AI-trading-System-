@@ -301,8 +301,11 @@ class SimilarityEngine:
         range_size = max_val - min_val
 
         if range_size == 0:
-            # All values are the same
-            return 1.0
+            # Degenerate range (e.g. a single historical event): min-max
+            # normalisation carries no information, so fall back to exact
+            # match. Returning 1.0 unconditionally would score every numeric
+            # feature as a perfect match, no matter how far apart the values.
+            return 1.0 if target_val == hist_val else 0.0
 
         # Normalize to [0, 1]
         norm_target = (target_val - min_val) / range_size

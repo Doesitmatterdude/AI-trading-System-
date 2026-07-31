@@ -36,9 +36,9 @@ dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=4.0.0",
-    "ruff>=0.4.0",
-    "black>=24.0.0",
-    "mypy>=1.8.0",
+    "ruff>=0.16.0,<0.17.0",
+    "black>=26.0.0,<27.0.0",
+    "mypy>=2.3.0,<3.0.0",
     "factory-boy>=3.3.0",
     "aiosqlite>=0.20.0",
 ]
@@ -48,10 +48,13 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 asyncio_mode = "auto"
+addopts = ["--strict-markers"]
 markers = [
     "asyncio: marks tests as async (pytest-asyncio)",
-    "integration: marks tests as integration tests",
+    "unit: pure-logic tests with no external infrastructure; always runnable",
+    "integration: tests requiring real dependencies (database, network); skipped when stubs are active",
     "slow: marks tests as slow",
 ]
 

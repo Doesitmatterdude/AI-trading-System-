@@ -21,6 +21,19 @@ def run_async(coro):  # noqa: ANN001, ANN201
     return asyncio.run(coro)
 
 
+class _AwaitableTask:
+    """Stand-in for an asyncio Task: awaitable, with a spyable cancel()."""
+
+    def __init__(self) -> None:
+        self.cancel = MagicMock()
+
+    def __await__(self) -> Any:
+        async def _noop() -> None:
+            return None
+
+        return _noop().__await__()
+
+
 class TestMessageBusABC:
     """Tests for the MessageBus abstract base class."""
 
@@ -374,9 +387,10 @@ class TestRedisStreamsBus:
             mock_redis.aclose = AsyncMock()
             bus._redis = mock_redis
 
-            # Add a mock task
-            mock_task = AsyncMock()
-            mock_task.cancel = MagicMock()
+            # stop() passes the consumer tasks to asyncio.gather(), which
+            # requires genuinely awaitable objects; a bare AsyncMock is not
+            # awaitable in that position.
+            mock_task = _AwaitableTask()
             bus._consumer_tasks = [mock_task]
 
             await bus.stop()

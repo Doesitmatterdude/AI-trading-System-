@@ -16,7 +16,7 @@ from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hermes.database.models import HistoricalResearchBackfillStatus
@@ -153,7 +153,9 @@ class BackfillEngine:
             task = BackfillTask(
                 task_name=record.task_name,
                 exchange=record.exchange or "",
-                event_type=EventCategory(record.event_type) if record.event_type else EventCategory.LISTING,
+                event_type=(
+                    EventCategory(record.event_type) if record.event_type else EventCategory.LISTING
+                ),
                 start_date=record.start_date or datetime.now(UTC),
                 end_date=record.end_date or datetime.now(UTC),
                 status=BackfillTaskStatus.RUNNING,

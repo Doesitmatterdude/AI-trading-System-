@@ -222,18 +222,10 @@ class TestInMemoryBackend:
         """Should find records within time range."""
         backend = InMemoryBackend()
         now = datetime.now(UTC)
-        backend.store(_make_decision(
-            decision_id="d1", timestamp=now - timedelta(hours=2)
-        ))
-        backend.store(_make_decision(
-            decision_id="d2", timestamp=now - timedelta(hours=1)
-        ))
-        backend.store(_make_decision(
-            decision_id="d3", timestamp=now + timedelta(hours=1)
-        ))
-        results = backend.query_by_range(
-            now - timedelta(hours=3), now
-        )
+        backend.store(_make_decision(decision_id="d1", timestamp=now - timedelta(hours=2)))
+        backend.store(_make_decision(decision_id="d2", timestamp=now - timedelta(hours=1)))
+        backend.store(_make_decision(decision_id="d3", timestamp=now + timedelta(hours=1)))
+        results = backend.query_by_range(now - timedelta(hours=3), now)
         assert len(results) == 2
 
     def test_update_outcome(self) -> None:
@@ -307,10 +299,13 @@ class TestAuditTrailGetDecisionsForEvent:
         trail = AuditTrail()
         trail.record_decision(_make_decision(decision_id="d1", token="BTC"))
         trail.record_decision(_make_decision(decision_id="d2", token="ETH"))
-        trail.record_decision(_make_decision(
-            decision_id="d3", token="BTC",
-            event_type=EventCategory.DELISTING,
-        ))
+        trail.record_decision(
+            _make_decision(
+                decision_id="d3",
+                token="BTC",
+                event_type=EventCategory.DELISTING,
+            )
+        )
         results = trail.get_decisions_for_event("listing", "BTC")
         assert len(results) == 1
 
@@ -329,18 +324,10 @@ class TestAuditTrailGetDecisionsInRange:
         """Should find decisions within time range."""
         trail = AuditTrail()
         now = datetime.now(UTC)
-        trail.record_decision(_make_decision(
-            decision_id="d1", timestamp=now - timedelta(days=2)
-        ))
-        trail.record_decision(_make_decision(
-            decision_id="d2", timestamp=now - timedelta(hours=5)
-        ))
-        trail.record_decision(_make_decision(
-            decision_id="d3", timestamp=now + timedelta(days=1)
-        ))
-        results = trail.get_decisions_in_range(
-            now - timedelta(days=1), now
-        )
+        trail.record_decision(_make_decision(decision_id="d1", timestamp=now - timedelta(days=2)))
+        trail.record_decision(_make_decision(decision_id="d2", timestamp=now - timedelta(hours=5)))
+        trail.record_decision(_make_decision(decision_id="d3", timestamp=now + timedelta(days=1)))
+        results = trail.get_decisions_in_range(now - timedelta(days=1), now)
         assert len(results) == 1
         assert results[0].decision_id == "d2"
 
@@ -348,12 +335,8 @@ class TestAuditTrailGetDecisionsInRange:
         """Should return empty list for empty range."""
         trail = AuditTrail()
         now = datetime.now(UTC)
-        trail.record_decision(_make_decision(
-            decision_id="d1", timestamp=now
-        ))
-        results = trail.get_decisions_in_range(
-            now + timedelta(days=1), now + timedelta(days=2)
-        )
+        trail.record_decision(_make_decision(decision_id="d1", timestamp=now))
+        results = trail.get_decisions_in_range(now + timedelta(days=1), now + timedelta(days=2))
         assert results == []
 
 
@@ -400,15 +383,15 @@ class TestAuditTrailAccuracyReport:
     def test_report_with_decisions(self) -> None:
         """Should compute correct counts."""
         trail = AuditTrail()
-        trail.record_decision(_make_decision(
-            decision_id="d1", recommendation="BUY", confidence=0.8
-        ))
-        trail.record_decision(_make_decision(
-            decision_id="d2", recommendation="WAIT", confidence=0.5
-        ))
-        trail.record_decision(_make_decision(
-            decision_id="d3", recommendation="AVOID", confidence=0.3
-        ))
+        trail.record_decision(
+            _make_decision(decision_id="d1", recommendation="BUY", confidence=0.8)
+        )
+        trail.record_decision(
+            _make_decision(decision_id="d2", recommendation="WAIT", confidence=0.5)
+        )
+        trail.record_decision(
+            _make_decision(decision_id="d3", recommendation="AVOID", confidence=0.3)
+        )
         report = trail.get_accuracy_report()
         assert report["total_decisions"] == 3
         assert report["buy_count"] == 1
@@ -419,27 +402,19 @@ class TestAuditTrailAccuracyReport:
     def test_win_rate_computation(self) -> None:
         """Should compute win rate from BUY decisions with outcomes."""
         trail = AuditTrail()
-        trail.record_decision(_make_decision(
-            decision_id="d1", recommendation="BUY"
-        ))
-        trail.record_decision(_make_decision(
-            decision_id="d2", recommendation="BUY"
-        ))
-        trail.record_decision(_make_decision(
-            decision_id="d3", recommendation="BUY"
-        ))
+        trail.record_decision(_make_decision(decision_id="d1", recommendation="BUY"))
+        trail.record_decision(_make_decision(decision_id="d2", recommendation="BUY"))
+        trail.record_decision(_make_decision(decision_id="d3", recommendation="BUY"))
         trail.record_outcome("d1", "pump", 10.0)  # win
         trail.record_outcome("d2", "dump", -5.0)  # loss
-        trail.record_outcome("d3", "pump", 3.0)   # win
+        trail.record_outcome("d3", "pump", 3.0)  # win
         report = trail.get_accuracy_report()
         assert report["win_rate"] == pytest.approx(66.666, rel=0.01)
 
     def test_win_rate_no_buy_decisions(self) -> None:
         """Win rate should be 0.0 with no BUY decisions."""
         trail = AuditTrail()
-        trail.record_decision(_make_decision(
-            decision_id="d1", recommendation="WAIT"
-        ))
+        trail.record_decision(_make_decision(decision_id="d1", recommendation="WAIT"))
         report = trail.get_accuracy_report()
         assert report["win_rate"] == 0.0
 
@@ -501,6 +476,7 @@ class TestAuditTrailCustomBackend:
     def test_storage_backend_is_abc(self) -> None:
         """StorageBackend should be an abstract base class."""
         import inspect
+
         assert inspect.isabstract(StorageBackend)
 
 
@@ -522,8 +498,11 @@ class TestIntegrationFlow:
             SimilarEvent(event_id="hist_sol_3", similarity_score=0.78, outcome="neutral"),
         ]
         distribution = ProbabilityDistribution(
-            pump_pct=66.7, dump_pct=0.0, neutral_pct=33.3,
-            average_return=6.67, sample_size=3,
+            pump_pct=66.7,
+            dump_pct=0.0,
+            neutral_pct=33.3,
+            average_return=6.67,
+            sample_size=3,
         )
         explanation = builder.build_composite_explanation(
             similar_events=similar_events,
@@ -631,9 +610,7 @@ class TestOutcomeReturnPctField:
     def test_accuracy_report_uses_typed_field(self) -> None:
         """Win rate should work with typed field, not string parsing."""
         trail = AuditTrail()
-        trail.record_decision(_make_decision(
-            decision_id="d1", recommendation="BUY"
-        ))
+        trail.record_decision(_make_decision(decision_id="d1", recommendation="BUY"))
         trail.record_outcome("d1", "pump", 5.0)
         report = trail.get_accuracy_report()
         assert report["win_rate"] == 100.0
@@ -707,9 +684,18 @@ class TestNoLLMCalls:
         tree = ast.parse(source)
 
         forbidden_modules = {
-            "openai", "anthropic", "langchain", "transformers",
-            "torch", "tensorflow", "keras", "huggingface",
-            "llm", "gpt", "chatgpt", "claude",
+            "openai",
+            "anthropic",
+            "langchain",
+            "transformers",
+            "torch",
+            "tensorflow",
+            "keras",
+            "huggingface",
+            "llm",
+            "gpt",
+            "chatgpt",
+            "claude",
         }
 
         for node in ast.walk(tree):
@@ -717,13 +703,11 @@ class TestNoLLMCalls:
                 for alias in node.names:
                     module_name = alias.name.lower()
                     assert not any(
-                        forbidden in module_name
-                        for forbidden in forbidden_modules
+                        forbidden in module_name for forbidden in forbidden_modules
                     ), f"Forbidden import found: {alias.name}"
             elif isinstance(node, ast.ImportFrom):
                 if node.module:
                     module_name = node.module.lower()
                     assert not any(
-                        forbidden in module_name
-                        for forbidden in forbidden_modules
+                        forbidden in module_name for forbidden in forbidden_modules
                     ), f"Forbidden import found: {node.module}"

@@ -17,13 +17,11 @@ from typing import Any
 from hermes.plugins.exchange_monitor.exchanges import (
     close_exchange_instance,
     create_exchange_instance,
-    get_exchange_config,
 )
 from hermes.plugins.exchange_monitor.models import DetectedListing
 
 from .models import (
     CollectionResult,
-    CollectionStatus,
     CollectionTask,
     PriceSnapshot,
 )
@@ -96,9 +94,7 @@ class PriceCollector:
         """Access configured collection intervals."""
         return self._intervals
 
-    def create_collection_task(
-        self, listing_event: DetectedListing
-    ) -> CollectionTask:
+    def create_collection_task(self, listing_event: DetectedListing) -> CollectionTask:
         """Create a collection task from a listing event.
 
         Args:
@@ -150,7 +146,8 @@ class PriceCollector:
         Raises:
             Exception: If all retries fail.
         """
-        config = get_exchange_config(exchange_id)
+        # create_exchange_instance() resolves and validates the exchange config
+        # itself, so no separate lookup is needed here.
         exchange: Any = await create_exchange_instance(exchange_id)
         last_exception: Exception | None = None
 
@@ -163,9 +160,7 @@ class PriceCollector:
                     snapshots: list[PriceSnapshot] = []
                     for candle in ohlcv_data:
                         # CCXT returns [timestamp_ms, open, high, low, close, volume]
-                        ts = datetime.fromtimestamp(
-                            candle[0] / 1000.0, tz=UTC
-                        )
+                        ts = datetime.fromtimestamp(candle[0] / 1000.0, tz=UTC)
                         snapshot = PriceSnapshot(
                             timestamp=ts,
                             open=float(candle[1]),
@@ -268,8 +263,7 @@ class PriceCollector:
         if result:
             result.finalize()
             logger.info(
-                "Finalized collection for %s: %d snapshots, "
-                "high=%.8f, low=%.8f, vol=%.2f",
+                "Finalized collection for %s: %d snapshots, " "high=%.8f, low=%.8f, vol=%.2f",
                 task_id,
                 len(result.snapshots),
                 result.highest_price,

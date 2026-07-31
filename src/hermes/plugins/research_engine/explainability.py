@@ -184,9 +184,7 @@ class ExplanationBuilder:
 
         # Risk factors
         if sample_size < 10:
-            risk_factors.append(
-                f"Small sample size ({sample_size}) may not be representative"
-            )
+            risk_factors.append(f"Small sample size ({sample_size}) may not be representative")
         if probability_distribution.dump_pct > 30.0:
             risk_factors.append(
                 f"Significant dump probability ({probability_distribution.dump_pct:.1f}%)"
@@ -208,9 +206,7 @@ class ExplanationBuilder:
         # Confidence combines data quality with outcome certainty.
         # Outcome certainty: how dominant the leading outcome is
         # (1.0 when one outcome has 100%, lower for even splits).
-        outcome_certainty = self._compute_outcome_certainty(
-            probability_distribution
-        )
+        outcome_certainty = self._compute_outcome_certainty(probability_distribution)
         confidence = data_quality * outcome_certainty
 
         # Summary of top similar events
@@ -270,49 +266,59 @@ class ExplanationBuilder:
 
         # Supporting: positive win rate
         if win_rate > 50.0:
-            supporting.append(Evidence(
-                factor="historical_win_rate",
-                value=f"{win_rate:.1f}%",
-                weight=win_rate / 100.0,
-                direction="supporting",
-                source="impact_engine",
-            ))
+            supporting.append(
+                Evidence(
+                    factor="historical_win_rate",
+                    value=f"{win_rate:.1f}%",
+                    weight=win_rate / 100.0,
+                    direction="supporting",
+                    source="impact_engine",
+                )
+            )
         elif win_rate < 50.0:
-            counter.append(Evidence(
-                factor="historical_win_rate",
-                value=f"{win_rate:.1f}%",
-                weight=(100.0 - win_rate) / 100.0,
-                direction="opposing",
-                source="impact_engine",
-            ))
+            counter.append(
+                Evidence(
+                    factor="historical_win_rate",
+                    value=f"{win_rate:.1f}%",
+                    weight=(100.0 - win_rate) / 100.0,
+                    direction="opposing",
+                    source="impact_engine",
+                )
+            )
 
         # Average return direction
         if avg_24h > 0:
-            supporting.append(Evidence(
-                factor="avg_return_24h",
-                value=f"{avg_24h:.2f}%",
-                weight=min(1.0, abs(avg_24h) / 20.0),
-                direction="supporting",
-                source="impact_engine",
-            ))
+            supporting.append(
+                Evidence(
+                    factor="avg_return_24h",
+                    value=f"{avg_24h:.2f}%",
+                    weight=min(1.0, abs(avg_24h) / 20.0),
+                    direction="supporting",
+                    source="impact_engine",
+                )
+            )
         elif avg_24h < 0:
-            counter.append(Evidence(
-                factor="avg_return_24h",
-                value=f"{avg_24h:.2f}%",
-                weight=min(1.0, abs(avg_24h) / 20.0),
-                direction="opposing",
-                source="impact_engine",
-            ))
+            counter.append(
+                Evidence(
+                    factor="avg_return_24h",
+                    value=f"{avg_24h:.2f}%",
+                    weight=min(1.0, abs(avg_24h) / 20.0),
+                    direction="opposing",
+                    source="impact_engine",
+                )
+            )
 
         # Standard deviation as risk indicator
         if impact_profile.std_dev_24h > 10.0:
-            counter.append(Evidence(
-                factor="volatility_risk",
-                value=f"std_dev={impact_profile.std_dev_24h:.2f}%",
-                weight=min(1.0, impact_profile.std_dev_24h / 30.0),
-                direction="opposing",
-                source="impact_engine",
-            ))
+            counter.append(
+                Evidence(
+                    factor="volatility_risk",
+                    value=f"std_dev={impact_profile.std_dev_24h:.2f}%",
+                    weight=min(1.0, impact_profile.std_dev_24h / 30.0),
+                    direction="opposing",
+                    source="impact_engine",
+                )
+            )
 
         # Impact by tier evidence
         for tier, tier_return in impact_profile.impact_by_tier.items():
@@ -334,9 +340,7 @@ class ExplanationBuilder:
 
         # Risk factors
         if sample_size < 10:
-            risk_factors.append(
-                f"Small sample size ({sample_size}) for this event type"
-            )
+            risk_factors.append(f"Small sample size ({sample_size}) for this event type")
         if impact_profile.std_dev_24h > 15.0:
             risk_factors.append(
                 f"High outcome variance (std_dev={impact_profile.std_dev_24h:.2f}%)"
@@ -347,9 +351,7 @@ class ExplanationBuilder:
             )
 
         # Assumptions
-        assumptions.append(
-            f"Historical {current_event.event_type.value} outcomes are predictive"
-        )
+        assumptions.append(f"Historical {current_event.event_type.value} outcomes are predictive")
         assumptions.append("Market conditions have not structurally changed")
         assumptions.append("Event classification is accurate")
 
@@ -394,9 +396,7 @@ class ExplanationBuilder:
         risk_factors: list[str] = []
         assumptions: list[str] = []
 
-        factors_desc = ", ".join(
-            f"{k}={v}" for k, v in correlation_result.factors.items()
-        )
+        factors_desc = ", ".join(f"{k}={v}" for k, v in correlation_result.factors.items())
         sample_size = correlation_result.sample_size
         lift = correlation_result.lift
 
@@ -408,67 +408,77 @@ class ExplanationBuilder:
 
         # Factor evidence
         for factor_name, factor_value in correlation_result.factors.items():
-            supporting.append(Evidence(
-                factor=factor_name,
-                value=factor_value,
-                weight=1.0 / max(1, len(correlation_result.factors)),
-                direction="supporting",
-                source="correlation_engine",
-            ))
+            supporting.append(
+                Evidence(
+                    factor=factor_name,
+                    value=factor_value,
+                    weight=1.0 / max(1, len(correlation_result.factors)),
+                    direction="supporting",
+                    source="correlation_engine",
+                )
+            )
 
         # Lift as evidence
         if lift > 0:
-            supporting.append(Evidence(
-                factor="lift_over_baseline",
-                value=f"{lift:+.1f}%",
-                weight=min(1.0, abs(lift) / 100.0),
-                direction="supporting",
-                source="correlation_engine",
-            ))
+            supporting.append(
+                Evidence(
+                    factor="lift_over_baseline",
+                    value=f"{lift:+.1f}%",
+                    weight=min(1.0, abs(lift) / 100.0),
+                    direction="supporting",
+                    source="correlation_engine",
+                )
+            )
         elif lift < 0:
-            counter.append(Evidence(
-                factor="lift_over_baseline",
-                value=f"{lift:+.1f}%",
-                weight=min(1.0, abs(lift) / 100.0),
-                direction="opposing",
-                source="correlation_engine",
-            ))
+            counter.append(
+                Evidence(
+                    factor="lift_over_baseline",
+                    value=f"{lift:+.1f}%",
+                    weight=min(1.0, abs(lift) / 100.0),
+                    direction="opposing",
+                    source="correlation_engine",
+                )
+            )
 
         # Win rate vs baseline
         win_diff = correlation_result.win_rate - correlation_result.baseline_win_rate
         if win_diff > 0:
-            supporting.append(Evidence(
-                factor="win_rate_improvement",
-                value=f"{win_diff:+.1f}pp (combo={correlation_result.win_rate:.1f}% vs baseline={correlation_result.baseline_win_rate:.1f}%)",
-                weight=min(1.0, abs(win_diff) / 50.0),
-                direction="supporting",
-                source="correlation_engine",
-            ))
+            supporting.append(
+                Evidence(
+                    factor="win_rate_improvement",
+                    value=f"{win_diff:+.1f}pp (combo={correlation_result.win_rate:.1f}% vs baseline={correlation_result.baseline_win_rate:.1f}%)",
+                    weight=min(1.0, abs(win_diff) / 50.0),
+                    direction="supporting",
+                    source="correlation_engine",
+                )
+            )
         elif win_diff < 0:
-            counter.append(Evidence(
-                factor="win_rate_degradation",
-                value=f"{win_diff:+.1f}pp (combo={correlation_result.win_rate:.1f}% vs baseline={correlation_result.baseline_win_rate:.1f}%)",
-                weight=min(1.0, abs(win_diff) / 50.0),
-                direction="opposing",
-                source="correlation_engine",
-            ))
+            counter.append(
+                Evidence(
+                    factor="win_rate_degradation",
+                    value=f"{win_diff:+.1f}pp (combo={correlation_result.win_rate:.1f}% vs baseline={correlation_result.baseline_win_rate:.1f}%)",
+                    weight=min(1.0, abs(win_diff) / 50.0),
+                    direction="opposing",
+                    source="correlation_engine",
+                )
+            )
 
         # Statistical significance
         if not correlation_result.statistical_significance:
-            counter.append(Evidence(
-                factor="statistical_significance",
-                value="not significant",
-                weight=0.3,
-                direction="opposing",
-                source="correlation_engine",
-            ))
+            counter.append(
+                Evidence(
+                    factor="statistical_significance",
+                    value="not significant",
+                    weight=0.3,
+                    direction="opposing",
+                    source="correlation_engine",
+                )
+            )
             risk_factors.append("Result is not statistically significant")
 
         # Risk factors
         if sample_size < 10:
-            risk_factors.append(
-                f"Small sample size ({sample_size}) for this factor combination"
-            )
+            risk_factors.append(f"Small sample size ({sample_size}) for this factor combination")
 
         # Assumptions
         assumptions.append("Factor combination is not caused by confounders")
@@ -521,42 +531,45 @@ class ExplanationBuilder:
         confidence = regime_classification.confidence
 
         conclusion = (
-            f"Market regime classified as {regime.value} "
-            f"with {confidence:.1%} confidence"
+            f"Market regime classified as {regime.value} " f"with {confidence:.1%} confidence"
         )
 
         # Convert regime evidence strings to Evidence dataclass instances
         for evidence_str in regime_classification.evidence:
-            supporting.append(Evidence(
-                factor="regime_indicator",
-                value=evidence_str,
-                weight=confidence,
-                direction="supporting",
-                source="regime_engine",
-            ))
+            supporting.append(
+                Evidence(
+                    factor="regime_indicator",
+                    value=evidence_str,
+                    weight=confidence,
+                    direction="supporting",
+                    source="regime_engine",
+                )
+            )
 
         # Add regime-specific counter-evidence and risks
         if regime == MarketRegime.SIDEWAYS:
-            counter.append(Evidence(
-                factor="regime_ambiguity",
-                value="No strong directional signal",
-                weight=1.0 - confidence,
-                direction="opposing",
-                source="regime_engine",
-            ))
+            counter.append(
+                Evidence(
+                    factor="regime_ambiguity",
+                    value="No strong directional signal",
+                    weight=1.0 - confidence,
+                    direction="opposing",
+                    source="regime_engine",
+                )
+            )
             risk_factors.append("Sideways regime may transition quickly")
 
         if confidence < 0.5:
-            risk_factors.append(
-                f"Low classification confidence ({confidence:.1%})"
+            risk_factors.append(f"Low classification confidence ({confidence:.1%})")
+            counter.append(
+                Evidence(
+                    factor="low_confidence",
+                    value=f"{confidence:.1%}",
+                    weight=1.0 - confidence,
+                    direction="opposing",
+                    source="regime_engine",
+                )
             )
-            counter.append(Evidence(
-                factor="low_confidence",
-                value=f"{confidence:.1%}",
-                weight=1.0 - confidence,
-                direction="opposing",
-                source="regime_engine",
-            ))
 
         # Regime-specific risks
         if regime in (MarketRegime.PANIC, MarketRegime.EUPHORIA):
@@ -625,15 +638,11 @@ class ExplanationBuilder:
 
         # Build individual explanations for available inputs
         if similar_events is not None and probability_distribution is not None:
-            sim_expl = self.build_similarity_explanation(
-                similar_events, probability_distribution
-            )
+            sim_expl = self.build_similarity_explanation(similar_events, probability_distribution)
             explanations.append(sim_expl)
 
         if impact_profile is not None and current_event is not None:
-            impact_expl = self.build_impact_explanation(
-                impact_profile, current_event
-            )
+            impact_expl = self.build_impact_explanation(impact_profile, current_event)
             explanations.append(impact_expl)
 
         if correlation_result is not None:
@@ -663,34 +672,30 @@ class ExplanationBuilder:
             # low-sample engines do not dominate the composite.
             total_weight = sum(e.data_quality for e in explanations)
             if total_weight > 0:
-                composite_confidence = sum(
-                    e.confidence * e.data_quality for e in explanations
-                ) / total_weight
+                composite_confidence = (
+                    sum(e.confidence * e.data_quality for e in explanations) / total_weight
+                )
             else:
-                composite_confidence = sum(
-                    e.confidence for e in explanations
-                ) / len(explanations)
+                composite_confidence = sum(e.confidence for e in explanations) / len(explanations)
         else:
             composite_confidence = 0.0
 
         # Compute composite data quality
         if explanations:
-            composite_data_quality = sum(
-                e.data_quality for e in explanations
-            ) / len(explanations)
+            composite_data_quality = sum(e.data_quality for e in explanations) / len(explanations)
         else:
             composite_data_quality = 0.0
 
         # Compute total sample size (max across engines)
-        total_sample_size = max(
-            (e.sample_size for e in explanations), default=0
-        )
+        total_sample_size = max((e.sample_size for e in explanations), default=0)
 
         # Build composite conclusion
         conclusion_parts: list[str] = []
         for expl in explanations:
             conclusion_parts.append(expl.conclusion)
-        composite_conclusion = "; ".join(conclusion_parts) if conclusion_parts else "Insufficient data for analysis"
+        composite_conclusion = (
+            "; ".join(conclusion_parts) if conclusion_parts else "Insufficient data for analysis"
+        )
 
         # Similar events summary from similarity explanation
         similar_summary: str | None = None
@@ -702,13 +707,15 @@ class ExplanationBuilder:
         # Add confidence assessment evidence if available
         if confidence_assessment is not None:
             for ev_str in confidence_assessment.evidence:
-                all_supporting.append(Evidence(
-                    factor="confidence_factor",
-                    value=ev_str,
-                    weight=confidence_assessment.confidence,
-                    direction="supporting",
-                    source="confidence_engine",
-                ))
+                all_supporting.append(
+                    Evidence(
+                        factor="confidence_factor",
+                        value=ev_str,
+                        weight=confidence_assessment.confidence,
+                        direction="supporting",
+                        source="confidence_engine",
+                    )
+                )
 
         logger.info(
             "composite_explanation_built",
@@ -819,7 +826,6 @@ class ExplanationBuilder:
         for event in similar_events[:5]:
             outcome_str = event.outcome if event.outcome else "unknown"
             parts.append(
-                f"{event.event_id}: score={event.similarity_score:.3f}, "
-                f"outcome={outcome_str}"
+                f"{event.event_id}: score={event.similarity_score:.3f}, " f"outcome={outcome_str}"
             )
         return " | ".join(parts)

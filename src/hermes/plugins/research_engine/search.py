@@ -21,7 +21,6 @@ This is a NO LLM zone - purely deterministic Python.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import exists, func, select
@@ -31,12 +30,10 @@ from hermes.database.models import (
     HistoricalResearchEvent,
     HistoricalResearchEventFeature,
     HistoricalResearchListing,
-    HistoricalResearchMarketSnapshot,
 )
 from hermes.database.session import get_session
 from hermes.plugins.research_engine.models import (
     EventCategory,
-    MarketContext,
     ResearchEvent,
     SearchQuery,
     SearchResult,
@@ -94,39 +91,27 @@ class SearchEngine:
             # Apply event_type filter
             if query.event_types:
                 type_values = [str(t) for t in query.event_types]
-                stmt = stmt.where(
-                    HistoricalResearchEvent.event_type.in_(type_values)
-                )
+                stmt = stmt.where(HistoricalResearchEvent.event_type.in_(type_values))
 
             # Apply token_symbol filter
             if query.token_symbols:
-                stmt = stmt.where(
-                    HistoricalResearchEvent.token_symbol.in_(query.token_symbols)
-                )
+                stmt = stmt.where(HistoricalResearchEvent.token_symbol.in_(query.token_symbols))
 
             # Apply date range filter
             if query.start_date is not None:
-                stmt = stmt.where(
-                    HistoricalResearchEvent.event_date >= query.start_date
-                )
+                stmt = stmt.where(HistoricalResearchEvent.event_date >= query.start_date)
             if query.end_date is not None:
-                stmt = stmt.where(
-                    HistoricalResearchEvent.event_date <= query.end_date
-                )
+                stmt = stmt.where(HistoricalResearchEvent.event_date <= query.end_date)
 
             # Apply minimum confidence filter
             if query.min_confidence > Decimal("0.0"):
-                stmt = stmt.where(
-                    HistoricalResearchEvent.confidence >= query.min_confidence
-                )
+                stmt = stmt.where(HistoricalResearchEvent.confidence >= query.min_confidence)
 
             # Apply pagination
             stmt = stmt.offset(query.offset).limit(query.limit)
 
             # Order by event_date descending (newest first)
-            stmt = stmt.order_by(
-                HistoricalResearchEvent.event_date.desc().nullslast()
-            )
+            stmt = stmt.order_by(HistoricalResearchEvent.event_date.desc().nullslast())
 
             result = await session.execute(stmt)
             records = result.scalars().all()
@@ -147,9 +132,7 @@ class SearchEngine:
                 events.append(event)
 
             # Get total count for pagination using func.count()
-            count_stmt = select(func.count()).select_from(
-                HistoricalResearchEvent
-            )
+            count_stmt = select(func.count()).select_from(HistoricalResearchEvent)
             if query.exchanges:
                 count_stmt = count_stmt.where(
                     exists().where(
@@ -160,9 +143,7 @@ class SearchEngine:
                 )
             if query.event_types:
                 type_values = [str(t) for t in query.event_types]
-                count_stmt = count_stmt.where(
-                    HistoricalResearchEvent.event_type.in_(type_values)
-                )
+                count_stmt = count_stmt.where(HistoricalResearchEvent.event_type.in_(type_values))
             if query.token_symbols:
                 count_stmt = count_stmt.where(
                     HistoricalResearchEvent.token_symbol.in_(query.token_symbols)
@@ -172,9 +153,7 @@ class SearchEngine:
                     HistoricalResearchEvent.event_date >= query.start_date
                 )
             if query.end_date is not None:
-                count_stmt = count_stmt.where(
-                    HistoricalResearchEvent.event_date <= query.end_date
-                )
+                count_stmt = count_stmt.where(HistoricalResearchEvent.event_date <= query.end_date)
             if query.min_confidence > Decimal("0.0"):
                 count_stmt = count_stmt.where(
                     HistoricalResearchEvent.confidence >= query.min_confidence
@@ -227,10 +206,10 @@ class SearchEngine:
                 )
                 events.append(event)
 
-            count_stmt = select(func.count()).select_from(
-                HistoricalResearchListing
-            ).where(
-                HistoricalResearchListing.exchange == exchange
+            count_stmt = (
+                select(func.count())
+                .select_from(HistoricalResearchListing)
+                .where(HistoricalResearchListing.exchange == exchange)
             )
             count_result = await session.execute(count_stmt)
             total = count_result.scalar_one()
@@ -261,8 +240,7 @@ class SearchEngine:
                 select(HistoricalResearchEvent)
                 .join(
                     HistoricalResearchEventFeature,
-                    HistoricalResearchEventFeature.event_id
-                    == HistoricalResearchEvent.id,
+                    HistoricalResearchEventFeature.event_id == HistoricalResearchEvent.id,
                 )
                 .where(HistoricalResearchEventFeature.btc_trend == btc_trend)
                 .offset(offset)
@@ -287,11 +265,11 @@ class SearchEngine:
 
             # Get total count
             count_stmt = (
-                select(func.count()).select_from(HistoricalResearchEvent)
+                select(func.count())
+                .select_from(HistoricalResearchEvent)
                 .join(
                     HistoricalResearchEventFeature,
-                    HistoricalResearchEventFeature.event_id
-                    == HistoricalResearchEvent.id,
+                    HistoricalResearchEventFeature.event_id == HistoricalResearchEvent.id,
                 )
                 .where(HistoricalResearchEventFeature.btc_trend == btc_trend)
             )
@@ -343,10 +321,10 @@ class SearchEngine:
                 )
                 events.append(event)
 
-            count_stmt = select(func.count()).select_from(
-                HistoricalResearchListing
-            ).where(
-                HistoricalResearchListing.price_24h >= threshold
+            count_stmt = (
+                select(func.count())
+                .select_from(HistoricalResearchListing)
+                .where(HistoricalResearchListing.price_24h >= threshold)
             )
             count_result = await session.execute(count_stmt)
             total = count_result.scalar_one()
@@ -376,8 +354,7 @@ class SearchEngine:
                 select(HistoricalResearchEvent)
                 .join(
                     HistoricalResearchEventFeature,
-                    HistoricalResearchEventFeature.event_id
-                    == HistoricalResearchEvent.id,
+                    HistoricalResearchEventFeature.event_id == HistoricalResearchEvent.id,
                 )
                 .where(HistoricalResearchEventFeature.exchange_tier == tier)
                 .offset(offset)
@@ -401,11 +378,11 @@ class SearchEngine:
                 events.append(event)
 
             count_stmt = (
-                select(func.count()).select_from(HistoricalResearchEvent)
+                select(func.count())
+                .select_from(HistoricalResearchEvent)
                 .join(
                     HistoricalResearchEventFeature,
-                    HistoricalResearchEventFeature.event_id
-                    == HistoricalResearchEvent.id,
+                    HistoricalResearchEventFeature.event_id == HistoricalResearchEvent.id,
                 )
                 .where(HistoricalResearchEventFeature.exchange_tier == tier)
             )

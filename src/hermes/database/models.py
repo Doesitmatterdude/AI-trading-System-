@@ -65,7 +65,9 @@ class Token(TimestampMixin, Base):
     twitter_url: Mapped[str | None] = mapped_column(String(500))
 
     # Relationships
-    events: Mapped[list["Event"]] = relationship(back_populates="token", cascade="all, delete-orphan")
+    events: Mapped[list["Event"]] = relationship(
+        back_populates="token", cascade="all, delete-orphan"
+    )
     exchange_listings: Mapped[list["ExchangeListing"]] = relationship(
         back_populates="token", cascade="all, delete-orphan"
     )
@@ -163,7 +165,9 @@ class TokenUnlock(TimestampMixin, Base):
     token_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("tokens.id", ondelete="CASCADE"), index=True
     )
-    unlock_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    unlock_date: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
     amount: Mapped[Decimal] = mapped_column(Numeric(30, 8), nullable=False)
     amount_usd: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     percentage_of_supply: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
@@ -305,7 +309,11 @@ class HistoricalPrice(TimestampMixin, Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "token_id", "exchange", "trading_pair", "timeframe", "candle_timestamp",
+            "token_id",
+            "exchange",
+            "trading_pair",
+            "timeframe",
+            "candle_timestamp",
             name="uq_historical_price",
         ),
     )
@@ -337,7 +345,11 @@ class HistoricalVolume(TimestampMixin, Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "token_id", "exchange", "trading_pair", "timeframe", "volume_timestamp",
+            "token_id",
+            "exchange",
+            "trading_pair",
+            "timeframe",
+            "volume_timestamp",
             name="uq_historical_volume",
         ),
     )
@@ -376,9 +388,7 @@ class HistoricalPrediction(TimestampMixin, Base):
     event: Mapped["Event | None"] = relationship(back_populates="historical_predictions")
     alerts: Mapped[list["Alert"]] = relationship(back_populates="prediction")
 
-    __table_args__ = (
-        Index("idx_historical_predictions_created_at", "created_at"),
-    )
+    __table_args__ = (Index("idx_historical_predictions_created_at", "created_at"),)
 
 
 class Alert(TimestampMixin, Base):
@@ -416,9 +426,7 @@ class Alert(TimestampMixin, Base):
     event: Mapped["Event | None"] = relationship(back_populates="alerts")
     prediction: Mapped["HistoricalPrediction | None"] = relationship(back_populates="alerts")
 
-    __table_args__ = (
-        Index("idx_alerts_created_at", "created_at"),
-    )
+    __table_args__ = (Index("idx_alerts_created_at", "created_at"),)
 
 
 # =============================================================================
@@ -434,9 +442,7 @@ class ResearchBaseMixin(TimestampMixin):
 
     source: Mapped[str | None] = mapped_column(String(200))
     confidence: Mapped[Decimal | None] = mapped_column(Numeric(5, 4))
-    validation_status: Mapped[str] = mapped_column(
-        String(50), default="pending", index=True
-    )
+    validation_status: Mapped[str] = mapped_column(String(50), default="pending", index=True)
 
 
 class HistoricalResearchEvent(ResearchBaseMixin, Base):
@@ -444,16 +450,12 @@ class HistoricalResearchEvent(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_events"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
-    event_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), index=True
-    )
+    event_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     raw_data: Mapped[dict | None] = mapped_column(JSONB)
     version: Mapped[int] = mapped_column(Integer, default=1)
 
@@ -466,12 +468,8 @@ class HistoricalResearchEvent(ResearchBaseMixin, Base):
     )
 
     __table_args__ = (
-        Index(
-            "idx_research_event_type_date", "event_type", "event_date"
-        ),
-        Index(
-            "idx_research_event_symbol", "token_symbol", "event_type"
-        ),
+        Index("idx_research_event_type_date", "event_type", "event_date"),
+        Index("idx_research_event_symbol", "token_symbol", "event_type"),
     )
 
 
@@ -480,9 +478,7 @@ class HistoricalResearchListing(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_listings"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     exchange: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     trading_pair: Mapped[str] = mapped_column(String(20), nullable=False)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
@@ -509,11 +505,11 @@ class HistoricalResearchListing(ResearchBaseMixin, Base):
     max_rally: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
 
     __table_args__ = (
-        Index(
-            "idx_research_listing_exchange_symbol", "exchange", "token_symbol"
-        ),
+        Index("idx_research_listing_exchange_symbol", "exchange", "token_symbol"),
         UniqueConstraint(
-            "exchange", "trading_pair", "trading_start",
+            "exchange",
+            "trading_pair",
+            "trading_start",
             name="uq_research_listing",
         ),
     )
@@ -524,9 +520,7 @@ class HistoricalResearchDelisting(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_delistings"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     exchange: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     trading_pair: Mapped[str] = mapped_column(String(20), nullable=False)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
@@ -536,11 +530,11 @@ class HistoricalResearchDelisting(ResearchBaseMixin, Base):
     last_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
 
     __table_args__ = (
-        Index(
-            "idx_research_delisting_exchange_symbol", "exchange", "token_symbol"
-        ),
+        Index("idx_research_delisting_exchange_symbol", "exchange", "token_symbol"),
         UniqueConstraint(
-            "exchange", "trading_pair", "delisting_date",
+            "exchange",
+            "trading_pair",
+            "delisting_date",
             name="uq_research_delisting",
         ),
     )
@@ -551,24 +545,16 @@ class HistoricalResearchUnlock(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_unlocks"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
-    unlock_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), index=True
-    )
+    unlock_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     unlock_amount: Mapped[Decimal | None] = mapped_column(Numeric(30, 8))
     unlock_percentage: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
     investor_type: Mapped[str | None] = mapped_column(String(50))
     price_before: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     price_after: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
 
-    __table_args__ = (
-        Index(
-            "idx_research_unlock_symbol_date", "token_symbol", "unlock_date"
-        ),
-    )
+    __table_args__ = (Index("idx_research_unlock_symbol_date", "token_symbol", "unlock_date"),)
 
 
 class HistoricalResearchBurn(ResearchBaseMixin, Base):
@@ -576,23 +562,15 @@ class HistoricalResearchBurn(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_burns"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
-    burn_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), index=True
-    )
+    burn_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     burn_amount: Mapped[Decimal | None] = mapped_column(Numeric(30, 8))
     burn_percentage: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
     supply_reduction: Mapped[Decimal | None] = mapped_column(Numeric(30, 8))
     price_impact: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
 
-    __table_args__ = (
-        Index(
-            "idx_research_burn_symbol_date", "token_symbol", "burn_date"
-        ),
-    )
+    __table_args__ = (Index("idx_research_burn_symbol_date", "token_symbol", "burn_date"),)
 
 
 class HistoricalResearchMainnet(ResearchBaseMixin, Base):
@@ -600,24 +578,16 @@ class HistoricalResearchMainnet(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_mainnets"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
-    launch_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), index=True
-    )
+    launch_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     network: Mapped[str | None] = mapped_column(String(100))
     gas_token: Mapped[str | None] = mapped_column(String(50))
     tps: Mapped[int | None] = mapped_column(Integer)
     validators: Mapped[int | None] = mapped_column(Integer)
     price_impact: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
 
-    __table_args__ = (
-        Index(
-            "idx_research_mainnet_symbol_date", "token_symbol", "launch_date"
-        ),
-    )
+    __table_args__ = (Index("idx_research_mainnet_symbol_date", "token_symbol", "launch_date"),)
 
 
 class HistoricalResearchPartnership(ResearchBaseMixin, Base):
@@ -625,15 +595,11 @@ class HistoricalResearchPartnership(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_partnerships"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     partner: Mapped[str | None] = mapped_column(String(200), index=True)
     industry: Mapped[str | None] = mapped_column(String(100))
-    announcement_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), index=True
-    )
+    announcement_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     expected_impact: Mapped[str | None] = mapped_column(String(50))
     price_change: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
 
@@ -651,9 +617,7 @@ class HistoricalResearchGovernance(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_governance"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     proposal_title: Mapped[str | None] = mapped_column(String(500))
     proposal_type: Mapped[str | None] = mapped_column(String(50))
@@ -663,11 +627,7 @@ class HistoricalResearchGovernance(ResearchBaseMixin, Base):
     result: Mapped[str | None] = mapped_column(String(50))
     price_impact: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
 
-    __table_args__ = (
-        Index(
-            "idx_research_governance_symbol", "token_symbol", "status"
-        ),
-    )
+    __table_args__ = (Index("idx_research_governance_symbol", "token_symbol", "status"),)
 
 
 class HistoricalResearchPriceSnapshot(ResearchBaseMixin, Base):
@@ -675,14 +635,10 @@ class HistoricalResearchPriceSnapshot(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_price_snapshots"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     exchange: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
-    timestamp: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), index=True
-    )
+    timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     open: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     high: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     low: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
@@ -691,11 +647,12 @@ class HistoricalResearchPriceSnapshot(ResearchBaseMixin, Base):
     timeframe: Mapped[str | None] = mapped_column(String(10))
 
     __table_args__ = (
-        Index(
-            "idx_research_price_snap_exchange_symbol", "exchange", "token_symbol"
-        ),
+        Index("idx_research_price_snap_exchange_symbol", "exchange", "token_symbol"),
         UniqueConstraint(
-            "token_symbol", "exchange", "timestamp", "timeframe",
+            "token_symbol",
+            "exchange",
+            "timestamp",
+            "timeframe",
             name="uq_research_price_snapshot",
         ),
     )
@@ -706,24 +663,20 @@ class HistoricalResearchVolumeSnapshot(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_volume_snapshots"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     token_symbol: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     exchange: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
-    timestamp: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), index=True
-    )
+    timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     volume_24h: Mapped[Decimal | None] = mapped_column(Numeric(30, 8))
     volume_change_pct: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
     trade_count: Mapped[int | None] = mapped_column(Integer)
 
     __table_args__ = (
-        Index(
-            "idx_research_vol_snap_exchange_symbol", "exchange", "token_symbol"
-        ),
+        Index("idx_research_vol_snap_exchange_symbol", "exchange", "token_symbol"),
         UniqueConstraint(
-            "token_symbol", "exchange", "timestamp",
+            "token_symbol",
+            "exchange",
+            "timestamp",
             name="uq_research_volume_snapshot",
         ),
     )
@@ -734,9 +687,7 @@ class HistoricalResearchMarketSnapshot(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_market_snapshots"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     snapshot_time: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
@@ -755,9 +706,7 @@ class HistoricalResearchMarketSnapshot(ResearchBaseMixin, Base):
     eth_trend: Mapped[str | None] = mapped_column(String(20))
     altcoin_trend: Mapped[str | None] = mapped_column(String(20))
 
-    __table_args__ = (
-        Index("idx_research_market_snap_time", "snapshot_time"),
-    )
+    __table_args__ = (Index("idx_research_market_snap_time", "snapshot_time"),)
 
 
 class HistoricalResearchEventFeature(ResearchBaseMixin, Base):
@@ -765,9 +714,7 @@ class HistoricalResearchEventFeature(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_event_features"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     event_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("historical_research_events.id", ondelete="CASCADE"),
@@ -791,9 +738,7 @@ class HistoricalResearchEventFeature(ResearchBaseMixin, Base):
     # Relationships
     event: Mapped["HistoricalResearchEvent"] = relationship(back_populates="features")
 
-    __table_args__ = (
-        Index("idx_research_feature_event_id", "event_id"),
-    )
+    __table_args__ = (Index("idx_research_feature_event_id", "event_id"),)
 
 
 class HistoricalResearchEventLabel(ResearchBaseMixin, Base):
@@ -801,9 +746,7 @@ class HistoricalResearchEventLabel(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_event_labels"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     event_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("historical_research_events.id", ondelete="CASCADE"),
@@ -819,9 +762,7 @@ class HistoricalResearchEventLabel(ResearchBaseMixin, Base):
     # Relationships
     event: Mapped["HistoricalResearchEvent"] = relationship(back_populates="labels")
 
-    __table_args__ = (
-        Index("idx_research_label_event_id", "event_id"),
-    )
+    __table_args__ = (Index("idx_research_label_event_id", "event_id"),)
 
 
 class HistoricalResearchBackfillStatus(ResearchBaseMixin, Base):
@@ -829,9 +770,7 @@ class HistoricalResearchBackfillStatus(ResearchBaseMixin, Base):
 
     __tablename__ = "historical_research_backfill_status"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     task_name: Mapped[str] = mapped_column(String(200), nullable=False)
     exchange: Mapped[str | None] = mapped_column(String(50), index=True)
     event_type: Mapped[str | None] = mapped_column(String(50), index=True)
@@ -840,19 +779,16 @@ class HistoricalResearchBackfillStatus(ResearchBaseMixin, Base):
     last_processed_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     total_records: Mapped[int] = mapped_column(Integer, default=0)
     processed_records: Mapped[int] = mapped_column(Integer, default=0)
-    status: Mapped[str] = mapped_column(
-        String(50), default="pending", index=True
-    )
+    status: Mapped[str] = mapped_column(String(50), default="pending", index=True)
     error_message: Mapped[str | None] = mapped_column(Text)
     resumed_count: Mapped[int] = mapped_column(Integer, default=0)
 
     __table_args__ = (
-        Index(
-            "idx_research_backfill_exchange_type", "exchange", "event_type"
-        ),
+        Index("idx_research_backfill_exchange_type", "exchange", "event_type"),
         UniqueConstraint(
-            "task_name", "exchange", "event_type",
+            "task_name",
+            "exchange",
+            "event_type",
             name="uq_research_backfill_task",
         ),
     )
-

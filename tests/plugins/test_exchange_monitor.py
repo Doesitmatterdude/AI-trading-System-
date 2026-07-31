@@ -111,8 +111,14 @@ class TestExchangeConfig:
 
         ids = get_supported_exchange_ids()
         expected = [
-            "binance", "bitget", "kucoin", "bybit",
-            "okx", "gateio", "bithumb", "mexc",
+            "binance",
+            "bitget",
+            "kucoin",
+            "bybit",
+            "okx",
+            "gateio",
+            "bithumb",
+            "mexc",
         ]
         assert set(ids) == set(expected)
         assert len(ids) == 8
@@ -191,9 +197,7 @@ class TestListingDetector:
             "DOGE/USDT": self._make_market("DOGE", "USDT"),
         }
 
-        listings, delistings, changes = detector.compare_markets(
-            "binance", previous, current
-        )
+        listings, delistings, changes = detector.compare_markets("binance", previous, current)
 
         assert len(listings) == 2
         assert len(delistings) == 0
@@ -217,9 +221,7 @@ class TestListingDetector:
             "ETH/USDT": self._make_market("ETH", "USDT"),
         }
 
-        listings, delistings, changes = detector.compare_markets(
-            "binance", previous, current
-        )
+        listings, delistings, changes = detector.compare_markets("binance", previous, current)
 
         assert len(listings) == 0
         assert len(delistings) == 1
@@ -237,9 +239,7 @@ class TestListingDetector:
             "BTC/USDT": self._make_market("BTC", "USDT", margin=True),
         }
 
-        listings, delistings, changes = detector.compare_markets(
-            "binance", previous, current
-        )
+        listings, delistings, changes = detector.compare_markets("binance", previous, current)
 
         assert len(listings) == 0
         assert len(delistings) == 0
@@ -257,9 +257,7 @@ class TestListingDetector:
             "ETH/USDT": self._make_market("ETH", "USDT"),
         }
 
-        listings, delistings, changes = detector.compare_markets(
-            "binance", markets, markets
-        )
+        listings, delistings, changes = detector.compare_markets("binance", markets, markets)
 
         assert len(listings) == 0
         assert len(delistings) == 0
@@ -278,9 +276,7 @@ class TestListingDetector:
             "NEW/USDT": self._make_market("NEW", "USDT"),
         }
 
-        listings, delistings, changes = detector.compare_markets(
-            "okx", previous, current
-        )
+        listings, delistings, changes = detector.compare_markets("okx", previous, current)
 
         assert len(listings) == 1
         assert listings[0].trading_pair == "NEW/USDT"
@@ -297,9 +293,7 @@ class TestListingDetector:
             "BTC/USDT": self._make_market("BTC", "USDT"),
         }
 
-        listings, delistings, changes = detector.compare_markets(
-            "mexc", previous, current
-        )
+        listings, delistings, changes = detector.compare_markets("mexc", previous, current)
 
         assert len(listings) == 1
         assert len(delistings) == 0
@@ -313,9 +307,7 @@ class TestListingDetector:
         }
         current: dict[str, dict[str, Any]] = {}
 
-        listings, delistings, changes = detector.compare_markets(
-            "gateio", previous, current
-        )
+        listings, delistings, changes = detector.compare_markets("gateio", previous, current)
 
         assert len(listings) == 0
         assert len(delistings) == 1
@@ -366,9 +358,7 @@ class TestMonitorScheduler:
             from hermes.plugins.exchange_monitor.scheduler import MonitorScheduler
 
             mock_detector = MagicMock()
-            mock_detector.detect_changes_for_exchange = AsyncMock(
-                return_value=([], [], [])
-            )
+            mock_detector.detect_changes_for_exchange = AsyncMock(return_value=([], [], []))
 
             scheduler = MonitorScheduler(
                 detector=mock_detector,
@@ -400,9 +390,7 @@ class TestMonitorScheduler:
             )
 
             mock_detector = MagicMock()
-            mock_detector.detect_changes_for_exchange = AsyncMock(
-                return_value=([listing], [], [])
-            )
+            mock_detector.detect_changes_for_exchange = AsyncMock(return_value=([listing], [], []))
 
             scheduler = MonitorScheduler(
                 detector=mock_detector,
@@ -433,9 +421,7 @@ class TestMonitorScheduler:
             )
 
             mock_detector = MagicMock()
-            mock_detector.detect_changes_for_exchange = AsyncMock(
-                return_value=([listing], [], [])
-            )
+            mock_detector.detect_changes_for_exchange = AsyncMock(return_value=([listing], [], []))
 
             callback_received: list[Any] = []
 
@@ -635,15 +621,18 @@ class TestDetectorAsync:
             mock_create = AsyncMock(return_value=mock_exchange)
             mock_close = AsyncMock()
 
-            with patch(
-                "hermes.plugins.exchange_monitor.detector.create_exchange_instance",
-                mock_create,
-            ), patch(
-                "hermes.plugins.exchange_monitor.detector.close_exchange_instance",
-                mock_close,
+            with (
+                patch(
+                    "hermes.plugins.exchange_monitor.detector.create_exchange_instance",
+                    mock_create,
+                ),
+                patch(
+                    "hermes.plugins.exchange_monitor.detector.close_exchange_instance",
+                    mock_close,
+                ),
             ):
-                listings, delistings, changes = (
-                    await detector.detect_changes_for_exchange("binance")
+                listings, delistings, changes = await detector.detect_changes_for_exchange(
+                    "binance"
                 )
 
             # First run stores baseline, no changes
@@ -717,15 +706,18 @@ class TestDetectorAsync:
             mock_create = AsyncMock(return_value=mock_exchange)
             mock_close = AsyncMock()
 
-            with patch(
-                "hermes.plugins.exchange_monitor.detector.create_exchange_instance",
-                mock_create,
-            ), patch(
-                "hermes.plugins.exchange_monitor.detector.close_exchange_instance",
-                mock_close,
+            with (
+                patch(
+                    "hermes.plugins.exchange_monitor.detector.create_exchange_instance",
+                    mock_create,
+                ),
+                patch(
+                    "hermes.plugins.exchange_monitor.detector.close_exchange_instance",
+                    mock_close,
+                ),
             ):
-                listings, delistings, changes = (
-                    await detector.detect_changes_for_exchange("binance")
+                listings, delistings, changes = await detector.detect_changes_for_exchange(
+                    "binance"
                 )
 
             assert len(listings) == 1

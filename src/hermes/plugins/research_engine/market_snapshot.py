@@ -57,20 +57,14 @@ class MarketSnapshotCollector:
             eth_price = Decimal(str(eth_ticker.get("last", 0)))
 
             # Fetch OHLCV for trend calculation (7 daily candles)
-            btc_ohlcv = await exchange.fetch_ohlcv(
-                "BTC/USDT", "1d", limit=7
-            )
-            eth_ohlcv = await exchange.fetch_ohlcv(
-                "ETH/USDT", "1d", limit=7
-            )
+            btc_ohlcv = await exchange.fetch_ohlcv("BTC/USDT", "1d", limit=7)
+            eth_ohlcv = await exchange.fetch_ohlcv("ETH/USDT", "1d", limit=7)
 
             btc_trend = self._calculate_trend(btc_price, btc_ohlcv)
             eth_trend = self._calculate_trend(eth_price, eth_ohlcv)
 
             # For altcoin trend, use a simple heuristic based on ETH vs BTC
-            altcoin_trend = self._calculate_altcoin_trend(
-                btc_trend, eth_trend
-            )
+            altcoin_trend = self._calculate_altcoin_trend(btc_trend, eth_trend)
 
             total_volume = Decimal(str(btc_ticker.get("quoteVolume", 0))) + Decimal(
                 str(eth_ticker.get("quoteVolume", 0))
@@ -122,7 +116,10 @@ class MarketSnapshotCollector:
         if not closes:
             return "neutral"
 
-        sma = sum(closes) / len(closes)
+        # Seed the sum with Decimal("0"): a bare sum() starts from int 0, so an
+        # empty-ish list would yield an int and mixing it with Decimal below
+        # raises TypeError at runtime.
+        sma = sum(closes, Decimal("0")) / len(closes)
 
         if sma == 0:
             return "neutral"
@@ -137,9 +134,7 @@ class MarketSnapshotCollector:
         else:
             return "neutral"
 
-    def _calculate_altcoin_trend(
-        self, btc_trend: str, eth_trend: str
-    ) -> str:
+    def _calculate_altcoin_trend(self, btc_trend: str, eth_trend: str) -> str:
         """Derive altcoin trend from BTC and ETH trends.
 
         Simple heuristic: if both are bullish, altcoins are bullish.

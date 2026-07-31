@@ -20,8 +20,6 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-
 from hermes.plugins.research_engine.models import (
     EventCategory,
     SearchQuery,

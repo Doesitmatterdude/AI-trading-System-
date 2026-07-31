@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 from hermes.core.bus import InMemoryBus, MessageBus, RedisStreamsBus
 
@@ -19,6 +19,19 @@ from hermes.core.bus import InMemoryBus, MessageBus, RedisStreamsBus
 def run_async(coro):  # noqa: ANN001, ANN201
     """Run an async coroutine synchronously for testing."""
     return asyncio.run(coro)
+
+
+class _AwaitableTask:
+    """Stand-in for an asyncio Task: awaitable, with a spyable cancel()."""
+
+    def __init__(self) -> None:
+        self.cancel = MagicMock()
+
+    def __await__(self) -> Any:
+        async def _noop() -> None:
+            return None
+
+        return _noop().__await__()
 
 
 class TestMessageBusABC:
@@ -325,6 +338,7 @@ class TestRedisStreamsBus:
             call_args = mock_redis.xadd.call_args
             assert call_args[0][0] == "events"
             import json
+
             payload = json.loads(call_args[0][1]["data"])
             assert payload["token"] == "ETH"
             assert payload["action"] == "listed"
@@ -374,9 +388,10 @@ class TestRedisStreamsBus:
             mock_redis.aclose = AsyncMock()
             bus._redis = mock_redis
 
-            # Add a mock task
-            mock_task = AsyncMock()
-            mock_task.cancel = MagicMock()
+            # stop() passes the consumer tasks to asyncio.gather(), which
+            # requires genuinely awaitable objects; a bare AsyncMock is not
+            # awaitable in that position.
+            mock_task = _AwaitableTask()
             bus._consumer_tasks = [mock_task]
 
             await bus.stop()

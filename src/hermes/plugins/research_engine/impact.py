@@ -98,9 +98,7 @@ class EventImpactEngine:
         """Initialize the Event Impact Engine."""
         logger.info("event_impact_engine_initialized")
 
-    def compute_profiles(
-        self, outcomes: list[HistoricalOutcome]
-    ) -> list[EventImpactProfile]:
+    def compute_profiles(self, outcomes: list[HistoricalOutcome]) -> list[EventImpactProfile]:
         """Compute impact profiles for all event types present in the outcomes.
 
         Groups outcomes by event_type, computes statistical summaries for each
@@ -214,9 +212,7 @@ class EventImpactEngine:
             confidence=confidence,
         )
 
-    def _compute_impact_by_tier(
-        self, group: list[HistoricalOutcome]
-    ) -> dict[int, float]:
+    def _compute_impact_by_tier(self, group: list[HistoricalOutcome]) -> dict[int, float]:
         """Compute average 24h return grouped by exchange tier.
 
         Args:
@@ -231,14 +227,9 @@ class EventImpactEngine:
                 tier_groups[outcome.exchange_tier] = []
             tier_groups[outcome.exchange_tier].append(outcome.return_24h)
 
-        return {
-            tier: statistics.mean(returns)
-            for tier, returns in tier_groups.items()
-        }
+        return {tier: statistics.mean(returns) for tier, returns in tier_groups.items()}
 
-    def _compute_impact_by_regime(
-        self, group: list[HistoricalOutcome]
-    ) -> dict[str, float]:
+    def _compute_impact_by_regime(self, group: list[HistoricalOutcome]) -> dict[str, float]:
         """Compute average 24h return grouped by market regime.
 
         Args:
@@ -253,10 +244,7 @@ class EventImpactEngine:
                 regime_groups[outcome.market_regime] = []
             regime_groups[outcome.market_regime].append(outcome.return_24h)
 
-        return {
-            regime: statistics.mean(returns)
-            for regime, returns in regime_groups.items()
-        }
+        return {regime: statistics.mean(returns) for regime, returns in regime_groups.items()}
 
     @staticmethod
     def _compute_sample_size_confidence(sample_size: int) -> float:

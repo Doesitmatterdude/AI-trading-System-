@@ -202,9 +202,7 @@ class TestVolumeCollector:
         # Expected mean = 300.0
         assert abs(mean - 300.0) < 0.001
         # Expected std_dev (sample) = sqrt(25000) = 158.11...
-        expected_std = math.sqrt(
-            sum((x - 300.0) ** 2 for x in values) / (len(values) - 1)
-        )
+        expected_std = math.sqrt(sum((x - 300.0) ** 2 for x in values) / (len(values) - 1))
         assert abs(std_dev - expected_std) < 0.001
 
     def test_calculate_rolling_stats_insufficient_data(self) -> None:
@@ -291,7 +289,18 @@ class TestVolumeCollector:
 
         collector = VolumeCollector(anomaly_threshold=2.0, window_size=10)
         # Build a baseline around 1000
-        baseline_values = [950.0, 1000.0, 1050.0, 980.0, 1020.0, 970.0, 1030.0, 990.0, 1010.0, 960.0]
+        baseline_values = [
+            950.0,
+            1000.0,
+            1050.0,
+            980.0,
+            1020.0,
+            970.0,
+            1030.0,
+            990.0,
+            1010.0,
+            960.0,
+        ]
         for v in baseline_values:
             dp = VolumeDataPoint(
                 exchange="binance",
@@ -377,12 +386,15 @@ class TestVolumeCollector:
             mock_create = AsyncMock(return_value=mock_exchange)
             mock_close = AsyncMock()
 
-            with patch(
-                "hermes.plugins.volume_collector.collector.create_exchange_instance",
-                mock_create,
-            ), patch(
-                "hermes.plugins.volume_collector.collector.close_exchange_instance",
-                mock_close,
+            with (
+                patch(
+                    "hermes.plugins.volume_collector.collector.create_exchange_instance",
+                    mock_create,
+                ),
+                patch(
+                    "hermes.plugins.volume_collector.collector.close_exchange_instance",
+                    mock_close,
+                ),
             ):
                 dp = await collector.fetch_volume("binance", "BTC/USDT")
 
@@ -445,16 +457,17 @@ class TestVolumeCollector:
             mock_create = AsyncMock(return_value=mock_exchange)
             mock_close = AsyncMock()
 
-            with patch(
-                "hermes.plugins.volume_collector.collector.create_exchange_instance",
-                mock_create,
-            ), patch(
-                "hermes.plugins.volume_collector.collector.close_exchange_instance",
-                mock_close,
+            with (
+                patch(
+                    "hermes.plugins.volume_collector.collector.create_exchange_instance",
+                    mock_create,
+                ),
+                patch(
+                    "hermes.plugins.volume_collector.collector.close_exchange_instance",
+                    mock_close,
+                ),
             ):
-                data_point, anomaly = await collector.collect_and_analyze(
-                    "binance", "BTC/USDT"
-                )
+                data_point, anomaly = await collector.collect_and_analyze("binance", "BTC/USDT")
 
             assert data_point is not None
             assert data_point.volume == 500.0
@@ -480,9 +493,7 @@ class TestVolumeScheduler:
             from hermes.plugins.volume_collector.scheduler import VolumeScheduler
 
             mock_collector = MagicMock()
-            mock_collector.collect_and_analyze = AsyncMock(
-                return_value=(None, None)
-            )
+            mock_collector.collect_and_analyze = AsyncMock(return_value=(None, None))
 
             scheduler = VolumeScheduler(
                 collector=mock_collector,
@@ -514,9 +525,7 @@ class TestVolumeScheduler:
             )
 
             mock_collector = MagicMock()
-            mock_collector.collect_and_analyze = AsyncMock(
-                return_value=(dp, None)
-            )
+            mock_collector.collect_and_analyze = AsyncMock(return_value=(dp, None))
 
             scheduler = VolumeScheduler(
                 collector=mock_collector,
@@ -547,9 +556,7 @@ class TestVolumeScheduler:
             )
 
             mock_collector = MagicMock()
-            mock_collector.collect_and_analyze = AsyncMock(
-                return_value=(dp, None)
-            )
+            mock_collector.collect_and_analyze = AsyncMock(return_value=(dp, None))
 
             received: list[Any] = []
 
@@ -592,9 +599,7 @@ class TestVolumeScheduler:
             )
 
             mock_collector = MagicMock()
-            mock_collector.collect_and_analyze = AsyncMock(
-                return_value=(dp, anomaly)
-            )
+            mock_collector.collect_and_analyze = AsyncMock(return_value=(dp, anomaly))
 
             received_anomalies: list[Any] = []
 
@@ -628,9 +633,7 @@ class TestVolumeScheduler:
     def test_scheduler_remove_tracked_pair(self) -> None:
         from hermes.plugins.volume_collector.scheduler import VolumeScheduler
 
-        scheduler = VolumeScheduler(
-            tracked_pairs=[("binance", "BTC/USDT"), ("okx", "ETH/USDT")]
-        )
+        scheduler = VolumeScheduler(tracked_pairs=[("binance", "BTC/USDT"), ("okx", "ETH/USDT")])
         assert len(scheduler.tracked_pairs) == 2
 
         scheduler.remove_tracked_pair("binance", "BTC/USDT")
@@ -777,9 +780,7 @@ class TestVolumeCollectorPlugin:
 
             # Mock to avoid real API calls
             assert plugin.scheduler is not None
-            plugin.scheduler._collector.collect_and_analyze = AsyncMock(
-                return_value=(None, None)
-            )
+            plugin.scheduler._collector.collect_and_analyze = AsyncMock(return_value=(None, None))
 
             await plugin.start()
             assert await plugin.health_check() is True

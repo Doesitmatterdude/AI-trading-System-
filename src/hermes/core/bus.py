@@ -15,7 +15,8 @@ import asyncio
 import json
 import uuid
 from abc import ABC, abstractmethod
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 
 class MessageBus(ABC):
@@ -218,16 +219,14 @@ class RedisStreamsBus(MessageBus):
         if self._redis is None:
             return False
         try:
-            return await self._redis.ping()
+            return bool(await self._redis.ping())
         except Exception:
             return False
 
     async def _ensure_consumer_group(self, channel: str) -> None:
         """Create the consumer group if it does not already exist."""
         try:
-            await self._redis.xgroup_create(
-                channel, self._consumer_group, id="0", mkstream=True
-            )
+            await self._redis.xgroup_create(channel, self._consumer_group, id="0", mkstream=True)
         except Exception:
             # Group already exists - this is expected
             pass
@@ -262,9 +261,7 @@ class RedisStreamsBus(MessageBus):
                                 await result
 
                         # Acknowledge the message
-                        await self._redis.xack(
-                            channel, self._consumer_group, entry_id
-                        )
+                        await self._redis.xack(channel, self._consumer_group, entry_id)
 
             except asyncio.CancelledError:
                 break

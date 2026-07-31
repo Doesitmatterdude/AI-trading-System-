@@ -24,9 +24,7 @@ class RateLimiter:
     time window to avoid exchange API bans.
     """
 
-    def __init__(
-        self, max_calls: int = 10, period_seconds: float = 60.0
-    ) -> None:
+    def __init__(self, max_calls: int = 10, period_seconds: float = 60.0) -> None:
         """Initialize the rate limiter.
 
         Args:
@@ -42,10 +40,7 @@ class RateLimiter:
         while True:
             now = time.monotonic()
             # Remove expired entries
-            self._calls = [
-                t for t in self._calls
-                if now - t < self._period_seconds
-            ]
+            self._calls = [t for t in self._calls if now - t < self._period_seconds]
             if len(self._calls) < self._max_calls:
                 self._calls.append(now)
                 return
@@ -185,9 +180,7 @@ class MonitorScheduler:
 
         return results
 
-    async def _collect_exchange(
-        self, exchange_id: str
-    ) -> tuple[
+    async def _collect_exchange(self, exchange_id: str) -> tuple[
         list[DetectedListing],
         list[DetectedDelisting],
         list[TradingPairChange],
@@ -211,9 +204,7 @@ class MonitorScheduler:
                 self._consecutive_failures[exchange_id] = 0
                 return result
             except Exception as e:
-                logger.error(
-                    "Unhandled error checking %s: %s", exchange_id, str(e)
-                )
+                logger.error("Unhandled error checking %s: %s", exchange_id, str(e))
                 return ([], [], [])
 
     async def _run_loop(self) -> None:
@@ -232,9 +223,7 @@ class MonitorScheduler:
             except asyncio.CancelledError:
                 break
 
-    async def _check_exchange_with_backoff(
-        self, exchange_id: str
-    ) -> tuple[
+    async def _check_exchange_with_backoff(self, exchange_id: str) -> tuple[
         list[DetectedListing],
         list[DetectedDelisting],
         list[TradingPairChange],

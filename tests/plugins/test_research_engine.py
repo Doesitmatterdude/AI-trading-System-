@@ -13,10 +13,7 @@ import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
-
-import pytest
 
 from sqlalchemy.exc import IntegrityError
 
@@ -88,10 +85,10 @@ class TestMarketSnapshotCollector:
             mock_ccxt = MagicMock()
             mock_ccxt.binance = MagicMock(return_value=mock_exchange)
 
-            with patch(
-                "hermes.plugins.research_engine.market_snapshot.ccxt",
-                mock_ccxt,
-            ):
+            # capture_snapshot() imports ccxt.async_support lazily inside the
+            # function, so there is no module-level `ccxt` attribute to patch;
+            # patch the submodule on the ccxt package instead.
+            with patch("ccxt.async_support", mock_ccxt):
                 snapshot = await collector.capture_snapshot()
 
             # Verify all 15 fields are populated or intentionally None
@@ -229,9 +226,7 @@ class TestMarketSnapshotCollector:
             assert added_obj.btc_price == Decimal("65000.00")
             assert added_obj.eth_price == Decimal("3500.00")
             assert added_obj.btc_trend == "bullish"
-            assert added_obj.snapshot_time == datetime(
-                2024, 1, 15, 12, 0, 0, tzinfo=UTC
-            )
+            assert added_obj.snapshot_time == datetime(2024, 1, 15, 12, 0, 0, tzinfo=UTC)
 
         run_async(_test())
 
@@ -383,9 +378,7 @@ class TestQualityChecker:
 
         checker = QualityChecker()
         existing_keys = {"binance:BTC/USDT:2024-01-15", "okx:ETH/USDT:2024-01-14"}
-        assert checker.check_duplicate(
-            "binance:BTC/USDT:2024-01-15", existing_keys
-        ) is True
+        assert checker.check_duplicate("binance:BTC/USDT:2024-01-15", existing_keys) is True
 
     def test_no_duplicate_new_record(self) -> None:
         """Test that a new key is not detected as duplicate."""
@@ -393,9 +386,7 @@ class TestQualityChecker:
 
         checker = QualityChecker()
         existing_keys = {"binance:BTC/USDT:2024-01-15"}
-        assert checker.check_duplicate(
-            "binance:ETH/USDT:2024-01-15", existing_keys
-        ) is False
+        assert checker.check_duplicate("binance:ETH/USDT:2024-01-15", existing_keys) is False
 
     def test_price_outlier_detected(self) -> None:
         """Test that a value >5 std devs from mean is detected as outlier."""
@@ -564,13 +555,19 @@ class TestResearchPersistence:
                 source="exchange_official",
             )
 
+            # The duplicate lookup after the IntegrityError uses the *sync*
+            # Result API (scalar_one_or_none), so the result must be a
+            # MagicMock; an auto-specced AsyncMock child would return a
+            # coroutine here.
+            mock_result = MagicMock()
+            mock_result.scalar_one_or_none = MagicMock(return_value=None)
+
             mock_session = AsyncMock()
             mock_session.add = MagicMock()
             mock_session.flush = AsyncMock(
-                side_effect=IntegrityError(
-                    "duplicate", params=None, orig=Exception("dup")
-                )
+                side_effect=IntegrityError("duplicate", params=None, orig=Exception("dup"))
             )
+            mock_session.execute = AsyncMock(return_value=mock_result)
             mock_session.commit = AsyncMock()
             mock_session.rollback = AsyncMock()
 
@@ -603,9 +600,7 @@ class TestResearchPersistence:
             mock_result = MagicMock()
             mock_existing = MagicMock()
             mock_existing.id = existing_id
-            mock_result.scalar_one_or_none = MagicMock(
-                return_value=mock_existing
-            )
+            mock_result.scalar_one_or_none = MagicMock(return_value=mock_existing)
 
             mock_session = AsyncMock()
             mock_session.execute = AsyncMock(return_value=mock_result)
@@ -621,9 +616,7 @@ class TestResearchPersistence:
                 return_value=mock_session_ctx,
             ):
                 persistence = ResearchPersistence(session_factory=None)
-                event_id, was_created = await persistence.get_or_create_event(
-                    "test-dedup-key"
-                )
+                event_id, was_created = await persistence.get_or_create_event("test-dedup-key")
 
             assert event_id == str(existing_id)
             assert was_created is False

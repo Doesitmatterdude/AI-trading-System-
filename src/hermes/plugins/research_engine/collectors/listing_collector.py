@@ -124,8 +124,7 @@ class ListingCollector(BaseCollector):
                             "active": active,
                             "type": market.get("type", "spot"),
                             "listing_date_source": (
-                                "exchange" if listing_date != datetime.now(UTC)
-                                else "fallback_now"
+                                "exchange" if listing_date != datetime.now(UTC) else "fallback_now"
                             ),
                         },
                     )
@@ -148,8 +147,7 @@ class ListingCollector(BaseCollector):
                             "active": active,
                             "type": market.get("type", "spot"),
                             "listing_date_source": (
-                                "exchange" if listing_date != datetime.now(UTC)
-                                else "fallback_now"
+                                "exchange" if listing_date != datetime.now(UTC) else "fallback_now"
                             ),
                         },
                     )
@@ -229,9 +227,7 @@ class ListingCollector(BaseCollector):
             list_time = info.get("listTime")
             if list_time is not None:
                 try:
-                    return datetime.fromtimestamp(
-                        int(list_time) / 1000, tz=UTC
-                    )
+                    return datetime.fromtimestamp(int(list_time) / 1000, tz=UTC)
                 except (ValueError, TypeError, OSError):
                     pass
 

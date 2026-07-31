@@ -147,9 +147,7 @@ class VolumeCollector:
             self._history[key] = deque(maxlen=self._window_size)
         self._history[key].append(data_point.volume)
 
-    def calculate_rolling_stats(
-        self, exchange: str, pair: str
-    ) -> tuple[float, float]:
+    def calculate_rolling_stats(self, exchange: str, pair: str) -> tuple[float, float]:
         """Calculate rolling mean and standard deviation.
 
         Args:
@@ -171,9 +169,7 @@ class VolumeCollector:
 
         return mean, std_dev
 
-    def calculate_z_score(
-        self, current_volume: float, mean: float, std_dev: float
-    ) -> float:
+    def calculate_z_score(self, current_volume: float, mean: float, std_dev: float) -> float:
         """Calculate the z-score for a given volume value.
 
         Args:
@@ -188,9 +184,7 @@ class VolumeCollector:
             return 0.0
         return (current_volume - mean) / std_dev
 
-    def detect_anomaly(
-        self, data_point: VolumeDataPoint
-    ) -> VolumeAnomaly | None:
+    def detect_anomaly(self, data_point: VolumeDataPoint) -> VolumeAnomaly | None:
         """Detect if a volume data point is anomalous.
 
         Compares the current volume against the rolling baseline using
@@ -202,9 +196,7 @@ class VolumeCollector:
         Returns:
             VolumeAnomaly if anomalous, None otherwise.
         """
-        mean, std_dev = self.calculate_rolling_stats(
-            data_point.exchange, data_point.pair
-        )
+        mean, std_dev = self.calculate_rolling_stats(data_point.exchange, data_point.pair)
 
         # Need sufficient history for anomaly detection
         if mean == 0.0 and std_dev == 0.0:

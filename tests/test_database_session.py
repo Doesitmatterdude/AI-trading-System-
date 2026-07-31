@@ -8,7 +8,7 @@ dispose_engine() cleanup.
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -17,7 +17,6 @@ try:
     from hermes.database.session import (
         dispose_engine,
         get_engine,
-        get_session,
         get_session_factory,
     )
 
@@ -30,7 +29,7 @@ pytestmark = pytest.mark.skipif(not HAS_DEPS, reason="Runtime dependencies not i
 
 def run_async(coro):
     """Run an async coroutine synchronously for testing."""
-    return asyncio.get_event_loop().run_until_complete(coro)
+    return asyncio.run(coro)
 
 
 class TestDatabaseSession:
@@ -93,7 +92,9 @@ class TestDatabaseSession:
             database_max_overflow=10,
         )
         mock_engine = MagicMock()
-        mock_engine.dispose = MagicMock(return_value=asyncio.coroutine(lambda: None)())
+        # asyncio.coroutine was removed in Python 3.11; AsyncMock is the
+        # supported way to make dispose() awaitable.
+        mock_engine.dispose = AsyncMock(return_value=None)
         mock_create.return_value = mock_engine
 
         # Create engine

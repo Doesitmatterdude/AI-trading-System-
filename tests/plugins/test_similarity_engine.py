@@ -25,7 +25,6 @@ import pytest
 
 from hermes.plugins.research_engine.models import FeatureVector
 from hermes.plugins.research_engine.similarity import (
-    ProbabilityDistribution,
     SimilarEvent,
     SimilarityEngine,
 )
@@ -149,8 +148,7 @@ class TestTopKSelection:
         engine = SimilarityEngine()
         target = _make_vector(event_id="target")
         historical = [
-            _make_vector(event_id=f"hist-{i}", days_since_launch=i * 50)
-            for i in range(10)
+            _make_vector(event_id=f"hist-{i}", days_since_launch=i * 50) for i in range(10)
         ]
 
         results = engine.find_similar(target, historical, k=3)
@@ -174,8 +172,7 @@ class TestTopKSelection:
         historical = [
             _make_vector(event_id="hist-0", event_type="listing"),
             _make_vector(event_id="hist-1", event_type="delisting"),
-            _make_vector(event_id="hist-2", event_type="listing",
-                         exchange_tier=3),
+            _make_vector(event_id="hist-2", event_type="listing", exchange_tier=3),
         ]
 
         results = engine.find_similar(target, historical, k=3)
@@ -206,8 +203,7 @@ class TestProbabilityDistribution:
         """All pump outcomes should give 100% pump."""
         engine = SimilarityEngine()
         events = [
-            SimilarEvent(event_id=f"e{i}", similarity_score=0.9, outcome="pump")
-            for i in range(5)
+            SimilarEvent(event_id=f"e{i}", similarity_score=0.9, outcome="pump") for i in range(5)
         ]
 
         dist = engine.compute_probability_distribution(events)
@@ -408,9 +404,7 @@ class TestOutcomeMapping:
         ]
         outcomes = {"hist-1": "pump", "hist-2": "dump"}
 
-        results = engine.find_similar(
-            target, historical, k=2, outcomes=outcomes
-        )
+        results = engine.find_similar(target, historical, k=2, outcomes=outcomes)
 
         # Find results by event_id
         result_map = {r.event_id: r for r in results}

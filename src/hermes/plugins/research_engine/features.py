@@ -58,10 +58,10 @@ EXCHANGE_TIERS: dict[str, int] = {
 
 # Market cap category thresholds (USD)
 MARKET_CAP_THRESHOLDS: list[tuple[float, str]] = [
-    (10_000_000, "micro"),       # < 10M
-    (100_000_000, "small"),      # < 100M
-    (1_000_000_000, "mid"),      # < 1B
-    (10_000_000_000, "large"),   # < 10B
+    (10_000_000, "micro"),  # < 10M
+    (100_000_000, "small"),  # < 100M
+    (1_000_000_000, "mid"),  # < 1B
+    (10_000_000_000, "large"),  # < 10B
 ]
 # >= 10B is "mega"
 
@@ -321,7 +321,10 @@ class FeatureEngineer:
         # Look for previous volume in market context to compute percentage
         # The previous_volume may be stored alongside the snapshot data
         # If not available, we cannot compute a meaningful percentage change
-        if hasattr(market_context, "previous_volume") and market_context.previous_volume is not None:
+        if (
+            hasattr(market_context, "previous_volume")
+            and market_context.previous_volume is not None
+        ):
             previous = float(market_context.previous_volume)
             if previous > 0:
                 return ((current_volume - previous) / previous) * 100.0

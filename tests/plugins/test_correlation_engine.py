@@ -19,7 +19,6 @@ This is a NO LLM zone - purely deterministic Python tests.
 from __future__ import annotations
 
 import ast
-import math
 import pathlib
 
 import pytest
@@ -27,8 +26,6 @@ import pytest
 from hermes.plugins.research_engine.correlation import (
     CorrelationEngine,
     CorrelationEvent,
-    CorrelationMatrix,
-    CorrelationResult,
 )
 
 
@@ -148,10 +145,18 @@ class TestThreeFactorCorrelation:
     def test_three_factor_filtering(self) -> None:
         """3-factor query filters on all three criteria."""
         events = [
-            _make_event(event_type="listing", market_regime="bull", exchange_tier=1, return_24h=15.0),
-            _make_event(event_type="listing", market_regime="bull", exchange_tier=2, return_24h=5.0),
-            _make_event(event_type="listing", market_regime="bull", exchange_tier=1, return_24h=12.0),
-            _make_event(event_type="listing", market_regime="bear", exchange_tier=1, return_24h=-3.0),
+            _make_event(
+                event_type="listing", market_regime="bull", exchange_tier=1, return_24h=15.0
+            ),
+            _make_event(
+                event_type="listing", market_regime="bull", exchange_tier=2, return_24h=5.0
+            ),
+            _make_event(
+                event_type="listing", market_regime="bull", exchange_tier=1, return_24h=12.0
+            ),
+            _make_event(
+                event_type="listing", market_regime="bear", exchange_tier=1, return_24h=-3.0
+            ),
         ]
 
         engine = CorrelationEngine(min_sample_size=1)
@@ -167,7 +172,9 @@ class TestThreeFactorCorrelation:
         """3-factor query with sector filter."""
         events = [
             _make_event(event_type="listing", market_regime="bull", sector="defi", return_24h=10.0),
-            _make_event(event_type="listing", market_regime="bull", sector="gaming", return_24h=3.0),
+            _make_event(
+                event_type="listing", market_regime="bull", sector="gaming", return_24h=3.0
+            ),
             _make_event(event_type="listing", market_regime="bull", sector="defi", return_24h=8.0),
         ]
 
@@ -341,9 +348,7 @@ class TestTopCorrelations:
 
         engine = CorrelationEngine(min_sample_size=1)
         # With max_iterations=1, should stop after 1 combination
-        results = engine.find_top_correlations(
-            events, max_factors=3, top_n=50, max_iterations=1
-        )
+        results = engine.find_top_correlations(events, max_factors=3, top_n=50, max_iterations=1)
         # Should have at most 1 result (may be 0 if first combo has no matches)
         assert len(results) <= 1
 
@@ -386,9 +391,7 @@ class TestCorrelationMatrix:
         events = _make_diverse_events(20)
         engine = CorrelationEngine()
 
-        results = engine.compute_correlation_matrix(
-            events, ["event_type", "market_regime"]
-        )
+        results = engine.compute_correlation_matrix(events, ["event_type", "market_regime"])
 
         for entry in results:
             assert -1.0 <= entry.correlation_coefficient <= 1.0
@@ -398,9 +401,7 @@ class TestCorrelationMatrix:
         events = _make_diverse_events(15)
         engine = CorrelationEngine()
 
-        results = engine.compute_correlation_matrix(
-            events, ["event_type", "market_regime"]
-        )
+        results = engine.compute_correlation_matrix(events, ["event_type", "market_regime"])
 
         for entry in results:
             assert entry.sample_size == 15
@@ -416,9 +417,7 @@ class TestCorrelationMatrix:
     def test_matrix_empty_events(self) -> None:
         """Empty events list returns empty matrix."""
         engine = CorrelationEngine()
-        results = engine.compute_correlation_matrix(
-            [], ["event_type", "market_regime"]
-        )
+        results = engine.compute_correlation_matrix([], ["event_type", "market_regime"])
         assert results == []
 
 
@@ -428,9 +427,7 @@ class TestEdgeCases:
     def test_empty_events_list(self) -> None:
         """Empty events list returns default CorrelationResult."""
         engine = CorrelationEngine()
-        result = engine.compute_correlation(
-            [], {"event_type": "listing", "market_regime": "bull"}
-        )
+        result = engine.compute_correlation([], {"event_type": "listing", "market_regime": "bull"})
 
         assert result.sample_size == 0
         assert result.avg_return == 0.0
@@ -504,18 +501,14 @@ class TestEdgeCases:
         ]
 
         engine = CorrelationEngine(min_sample_size=1)
-        result = engine.compute_correlation(
-            events, {"event_type": "listing", "sector": "defi"}
-        )
+        result = engine.compute_correlation(events, {"event_type": "listing", "sector": "defi"})
 
         assert result.sample_size == 0
 
     def test_zero_sample_size_confidence(self) -> None:
         """Zero sample size should give zero confidence."""
         engine = CorrelationEngine()
-        result = engine.compute_correlation(
-            [], {"event_type": "listing"}
-        )
+        result = engine.compute_correlation([], {"event_type": "listing"})
         assert result.confidence == 0.0
 
 
@@ -612,9 +605,7 @@ class TestNoLLM:
 
     def test_no_llm_imports_in_source(self) -> None:
         """The correlation.py module must not import any LLM/AI libraries."""
-        source_path = pathlib.Path(
-            "src/hermes/plugins/research_engine/correlation.py"
-        )
+        source_path = pathlib.Path("src/hermes/plugins/research_engine/correlation.py")
         source_code = source_path.read_text()
         tree = ast.parse(source_code)
 
@@ -639,22 +630,16 @@ class TestNoLLM:
                 for alias in node.names:
                     module_name = alias.name.lower()
                     for f in forbidden:
-                        assert f not in module_name, (
-                            f"Forbidden LLM import found: {alias.name}"
-                        )
+                        assert f not in module_name, f"Forbidden LLM import found: {alias.name}"
             elif isinstance(node, ast.ImportFrom):
                 if node.module is not None:
                     module_name = node.module.lower()
                     for f in forbidden:
-                        assert f not in module_name, (
-                            f"Forbidden LLM import found: {node.module}"
-                        )
+                        assert f not in module_name, f"Forbidden LLM import found: {node.module}"
 
     def test_no_llm_string_references(self) -> None:
         """No LLM-related string references in the source code."""
-        source_path = pathlib.Path(
-            "src/hermes/plugins/research_engine/correlation.py"
-        )
+        source_path = pathlib.Path("src/hermes/plugins/research_engine/correlation.py")
         source_code = source_path.read_text()
 
         # Should not contain calls to LLM APIs
@@ -667,6 +652,4 @@ class TestNoLLM:
         ]
 
         for pattern in forbidden_patterns:
-            assert pattern not in source_code, (
-                f"Forbidden LLM pattern found: {pattern}"
-            )
+            assert pattern not in source_code, f"Forbidden LLM pattern found: {pattern}"

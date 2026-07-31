@@ -10,8 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import UTC, datetime
-from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -206,12 +205,15 @@ class TestPriceCollector:
             mock_create = AsyncMock(return_value=mock_exchange)
             mock_close = AsyncMock()
 
-            with patch(
-                "hermes.plugins.historical_collector.collector.create_exchange_instance",
-                mock_create,
-            ), patch(
-                "hermes.plugins.historical_collector.collector.close_exchange_instance",
-                mock_close,
+            with (
+                patch(
+                    "hermes.plugins.historical_collector.collector.create_exchange_instance",
+                    mock_create,
+                ),
+                patch(
+                    "hermes.plugins.historical_collector.collector.close_exchange_instance",
+                    mock_close,
+                ),
             ):
                 snapshots = await collector.fetch_ohlcv(
                     "binance", "SOL/USDT", timeframe="1m", limit=1
@@ -244,12 +246,15 @@ class TestPriceCollector:
             mock_create = AsyncMock(return_value=mock_exchange)
             mock_close = AsyncMock()
 
-            with patch(
-                "hermes.plugins.historical_collector.collector.create_exchange_instance",
-                mock_create,
-            ), patch(
-                "hermes.plugins.historical_collector.collector.close_exchange_instance",
-                mock_close,
+            with (
+                patch(
+                    "hermes.plugins.historical_collector.collector.create_exchange_instance",
+                    mock_create,
+                ),
+                patch(
+                    "hermes.plugins.historical_collector.collector.close_exchange_instance",
+                    mock_close,
+                ),
             ):
                 snapshots = await collector.fetch_ohlcv(
                     "binance", "SOL/USDT", timeframe="1m", limit=1
@@ -266,25 +271,24 @@ class TestPriceCollector:
             collector = PriceCollector(max_retries=2, base_retry_delay=0.01)
 
             mock_exchange = AsyncMock()
-            mock_exchange.fetch_ohlcv = AsyncMock(
-                side_effect=RuntimeError("Persistent error")
-            )
+            mock_exchange.fetch_ohlcv = AsyncMock(side_effect=RuntimeError("Persistent error"))
             mock_exchange.close = AsyncMock()
 
             mock_create = AsyncMock(return_value=mock_exchange)
             mock_close = AsyncMock()
 
-            with patch(
-                "hermes.plugins.historical_collector.collector.create_exchange_instance",
-                mock_create,
-            ), patch(
-                "hermes.plugins.historical_collector.collector.close_exchange_instance",
-                mock_close,
+            with (
+                patch(
+                    "hermes.plugins.historical_collector.collector.create_exchange_instance",
+                    mock_create,
+                ),
+                patch(
+                    "hermes.plugins.historical_collector.collector.close_exchange_instance",
+                    mock_close,
+                ),
             ):
                 with pytest.raises(RuntimeError, match="Persistent error"):
-                    await collector.fetch_ohlcv(
-                        "binance", "SOL/USDT", timeframe="1m", limit=1
-                    )
+                    await collector.fetch_ohlcv("binance", "SOL/USDT", timeframe="1m", limit=1)
 
         run_async(_test())
 
@@ -316,12 +320,15 @@ class TestPriceCollector:
             mock_create = AsyncMock(return_value=mock_exchange)
             mock_close = AsyncMock()
 
-            with patch(
-                "hermes.plugins.historical_collector.collector.create_exchange_instance",
-                mock_create,
-            ), patch(
-                "hermes.plugins.historical_collector.collector.close_exchange_instance",
-                mock_close,
+            with (
+                patch(
+                    "hermes.plugins.historical_collector.collector.create_exchange_instance",
+                    mock_create,
+                ),
+                patch(
+                    "hermes.plugins.historical_collector.collector.close_exchange_instance",
+                    mock_close,
+                ),
             ):
                 snapshot = await collector.collect_at_interval(task, "15m")
 
@@ -449,7 +456,6 @@ class TestCollectionScheduler:
         async def _test() -> None:
             from hermes.plugins.historical_collector.collector import PriceCollector
             from hermes.plugins.historical_collector.models import (
-                CollectionStatus,
                 CollectionTask,
             )
             from hermes.plugins.historical_collector.scheduler import (
@@ -473,6 +479,7 @@ class TestCollectionScheduler:
 
             # Initialize result
             from hermes.plugins.historical_collector.models import CollectionResult
+
             collector._active_results[task.task_id] = CollectionResult(
                 token=task.token,
                 exchange=task.exchange,

@@ -7,7 +7,6 @@ between events and calculates content match scores.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from decimal import Decimal
 
 import pytest
 
@@ -143,9 +142,7 @@ class TestContentValidation:
             source="rss",
         )
 
-        result = self.validator.validate_content(
-            self.base_event, [poor_ref, good_ref]
-        )
+        result = self.validator.validate_content(self.base_event, [poor_ref, good_ref])
 
         assert result.content_match_score == 1.0
         assert result.is_validated is True

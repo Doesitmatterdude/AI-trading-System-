@@ -103,7 +103,9 @@ class ConfidenceEngine:
 
         # Factor 1: Data freshness decay (exponential)
         freshness = self._compute_freshness(data_age_hours)
-        evidence.append(f"freshness={freshness:.3f} (age={data_age_hours:.1f}h, half_life={self._half_life_hours}h)")
+        evidence.append(
+            f"freshness={freshness:.3f} (age={data_age_hours:.1f}h, half_life={self._half_life_hours}h)"
+        )
 
         # Factor 2: Source quality (average reliability of all sources)
         source_quality = self._compute_source_quality(sources)
@@ -111,7 +113,9 @@ class ConfidenceEngine:
 
         # Factor 3: Corroboration bonus
         corroboration_score = self._compute_corroboration(corroborating_sources)
-        evidence.append(f"corroboration={corroboration_score:.3f} (corroborating={corroborating_sources})")
+        evidence.append(
+            f"corroboration={corroboration_score:.3f} (corroborating={corroborating_sources})"
+        )
 
         # Factor 4: Historical accuracy
         accuracy_score = max(0.0, min(1.0, historical_accuracy))

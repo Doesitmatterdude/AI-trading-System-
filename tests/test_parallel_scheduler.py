@@ -7,16 +7,13 @@ with semaphore-limited concurrency for parallel collection.
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 try:
     from hermes.plugins.exchange_monitor.detector import ListingDetector
-    from hermes.plugins.exchange_monitor.scheduler import (
-        MonitorScheduler,
-        RateLimiter,
-    )
+    from hermes.plugins.exchange_monitor.scheduler import MonitorScheduler
 
     HAS_DEPS = True
 except ImportError:
@@ -27,7 +24,7 @@ pytestmark = pytest.mark.skipif(not HAS_DEPS, reason="Runtime dependencies not i
 
 def run_async(coro):
     """Run an async coroutine synchronously for testing."""
-    return asyncio.get_event_loop().run_until_complete(coro)
+    return asyncio.run(coro)
 
 
 class TestParallelScheduler:
@@ -57,9 +54,7 @@ class TestParallelScheduler:
     def test_run_once_returns_results_for_all_exchanges(self):
         """run_once() should return results for all configured exchanges."""
         mock_detector = MagicMock(spec=ListingDetector)
-        mock_detector.detect_changes_for_exchange = AsyncMock(
-            return_value=([], [], [])
-        )
+        mock_detector.detect_changes_for_exchange = AsyncMock(return_value=([], [], []))
 
         scheduler = MonitorScheduler(
             detector=mock_detector,
@@ -77,9 +72,7 @@ class TestParallelScheduler:
     def test_run_once_calls_detect_for_each_exchange(self):
         """run_once() should call detect_changes_for_exchange for each exchange."""
         mock_detector = MagicMock(spec=ListingDetector)
-        mock_detector.detect_changes_for_exchange = AsyncMock(
-            return_value=([], [], [])
-        )
+        mock_detector.detect_changes_for_exchange = AsyncMock(return_value=([], [], []))
 
         exchanges = ["binance", "kucoin", "bybit", "okx"]
         scheduler = MonitorScheduler(
@@ -101,9 +94,7 @@ class TestParallelScheduler:
                 raise RuntimeError("Connection failed")
             return ([], [], [])
 
-        mock_detector.detect_changes_for_exchange = AsyncMock(
-            side_effect=side_effect
-        )
+        mock_detector.detect_changes_for_exchange = AsyncMock(side_effect=side_effect)
 
         scheduler = MonitorScheduler(
             detector=mock_detector,
@@ -124,9 +115,7 @@ class TestParallelScheduler:
     def test_collect_exchange_uses_semaphore(self):
         """_collect_exchange should acquire the semaphore."""
         mock_detector = MagicMock(spec=ListingDetector)
-        mock_detector.detect_changes_for_exchange = AsyncMock(
-            return_value=([], [], [])
-        )
+        mock_detector.detect_changes_for_exchange = AsyncMock(return_value=([], [], []))
 
         scheduler = MonitorScheduler(
             detector=mock_detector,
@@ -151,9 +140,7 @@ class TestParallelScheduler:
             return ([], [], [])
 
         mock_detector = MagicMock(spec=ListingDetector)
-        mock_detector.detect_changes_for_exchange = AsyncMock(
-            side_effect=slow_detect
-        )
+        mock_detector.detect_changes_for_exchange = AsyncMock(side_effect=slow_detect)
 
         scheduler = MonitorScheduler(
             detector=mock_detector,

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 from decimal import Decimal
-from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -302,10 +301,8 @@ class EventPipeline:
         Returns:
             Token ORM instance (existing or newly created).
         """
-        result = await session.execute(
-            select(Token).where(Token.symbol == symbol).limit(1)
-        )
-        token = result.scalar_one_or_none()
+        result = await session.execute(select(Token).where(Token.symbol == symbol).limit(1))
+        token: Token | None = result.scalar_one_or_none()
 
         if token is None:
             token = Token(
@@ -320,9 +317,7 @@ class EventPipeline:
                 # Another concurrent process created the same token;
                 # rollback the failed flush and re-query
                 await session.rollback()
-                result = await session.execute(
-                    select(Token).where(Token.symbol == symbol).limit(1)
-                )
+                result = await session.execute(select(Token).where(Token.symbol == symbol).limit(1))
                 token = result.scalar_one_or_none()
                 if token is None:
                     raise

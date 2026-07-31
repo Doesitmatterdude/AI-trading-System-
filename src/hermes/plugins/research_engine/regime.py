@@ -141,7 +141,12 @@ class MarketRegimeEngine:
                 )
 
         # Priority 2: HIGH_VOLATILITY / LOW_VOLATILITY
-        if current_volatility is not None and vol_mean is not None and vol_std is not None and vol_std > 0:
+        if (
+            current_volatility is not None
+            and vol_mean is not None
+            and vol_std is not None
+            and vol_std > 0
+        ):
             vol_z_score = (current_volatility - vol_mean) / vol_std
 
             if vol_z_score > 2.0:

@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "docs",
   "description": "Create ADR-015 documenting the Scenario Engine design decisions at docs/adr/ADR-015-scenario-engine.md. Follow the format of existing ADRs (e.g., ADR-014-replay-engine.md).",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Create docs/adr/ADR-015-scenario-engine.md following the structure: Status (Accepted), Context, Decision, sections covering: why 'what if?' simulation is valuable, how scenarios are matched against historical data (filtering + similarity scoring), how confidence degrades with fewer matches (log2 sample-size scaling), how risk is assessed (4-level thresholds), and Future section on user-defined custom scenarios via API",
     "Include concrete examples of scenario questions (Binance listing, token unlock during bear market, mainnet launch) to illustrate the engine's purpose",
@@ -22,5 +22,5 @@
     "grep -c 'risk' docs/adr/ADR-015-scenario-engine.md | grep -v '^0$' && echo 'Covers risk'"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "docs/adr/ADR-015-scenario-engine.md written in the ADR-014 style: scenario matching filters, custom_filters resolution order (feature vector then raw_data), the measured confidence ladder (0.550 / 0.573 / 0.622 / 0.684 for 0 / 1 / 8 / 60 matches), the severity-ordered risk thresholds, the BULL/BEAR unreachability limitation with its named follow-up, and the path to user-defined scenarios over an API. docs/adr/ADR-016-test-execution-strategy.md written alongside it, covering the third-party stub layer, the unit/integration split and CI as the authoritative gate."
 }

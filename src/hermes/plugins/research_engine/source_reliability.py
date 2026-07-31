@@ -13,9 +13,8 @@ This is a NO LLM zone - purely deterministic Python.
 
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import datetime
 
 from hermes.core.logging import get_logger
 
@@ -213,9 +212,7 @@ class SourceReliabilityEngine:
             reverse=True,
         )
 
-    def detect_degrading(
-        self, threshold: float = 0.5
-    ) -> list[SourceReliabilityScore]:
+    def detect_degrading(self, threshold: float = 0.5) -> list[SourceReliabilityScore]:
         """Detect sources that are degrading or below reliability threshold.
 
         A source is considered degrading if:
@@ -272,16 +269,10 @@ class SourceReliabilityEngine:
 
         # Compute individual factors
         accuracy_rate = self._compute_accuracy_rate(sorted_records, weights)
-        timeliness_score = self._compute_timeliness_score(
-            sorted_records, earliest_report
-        )
+        timeliness_score = self._compute_timeliness_score(sorted_records, earliest_report)
         coverage_rate = self._compute_coverage_rate(sample_size, total_events)
-        false_positive_rate = self._compute_false_positive_rate(
-            sorted_records, weights
-        )
-        consistency_score = self._compute_consistency_score(
-            sorted_records, weights
-        )
+        false_positive_rate = self._compute_false_positive_rate(sorted_records, weights)
+        consistency_score = self._compute_consistency_score(sorted_records, weights)
 
         # If below min sample size, use default score
         if sample_size < self._min_sample_size:
@@ -431,9 +422,7 @@ class SourceReliabilityEngine:
                 delays.append(max(0.0, delay_hours))
             elif record.validation_timestamp is not None:
                 # Fallback: absolute delay (report-to-validation)
-                delta = (
-                    record.validation_timestamp - record.report_timestamp
-                )
+                delta = record.validation_timestamp - record.report_timestamp
                 delay_hours = delta.total_seconds() / 3600.0
                 delays.append(max(0.0, delay_hours))
 
@@ -447,9 +436,7 @@ class SourceReliabilityEngine:
         score = 1.0 / (1.0 + avg_delay / 24.0)
         return max(0.0, min(1.0, score))
 
-    def _compute_coverage_rate(
-        self, source_event_count: int, total_events: int
-    ) -> float:
+    def _compute_coverage_rate(self, source_event_count: int, total_events: int) -> float:
         """Compute coverage rate for the source.
 
         Coverage = events reported by this source / total events in system.

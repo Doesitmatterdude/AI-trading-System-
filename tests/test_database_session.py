@@ -17,7 +17,6 @@ try:
     from hermes.database.session import (
         dispose_engine,
         get_engine,
-        get_session,
         get_session_factory,
     )
 

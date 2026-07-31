@@ -81,9 +81,6 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = [
     "ccxt.*",
-    "feedparser.*",
-    "pandas_ta.*",
     "redis.*",
-    "playwright.*",
 ]
 ignore_missing_imports = true

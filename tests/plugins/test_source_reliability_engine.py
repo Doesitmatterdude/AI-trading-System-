@@ -20,15 +20,13 @@ from __future__ import annotations
 
 import ast
 import asyncio
-import math
 import pathlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from hermes.plugins.research_engine.source_reliability import (
     SourceReliabilityEngine,
-    SourceReliabilityScore,
     SourceValidationRecord,
 )
 
@@ -50,7 +48,7 @@ def _make_record(
     hours_offset: float = 0.0,
 ) -> SourceValidationRecord:
     """Helper to create a SourceValidationRecord with defaults."""
-    base_time = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    base_time = datetime(2024, 1, 1, tzinfo=UTC)
     if report_timestamp is None:
         report_timestamp = base_time + timedelta(hours=hours_offset)
     if validation_timestamp is None:
@@ -73,10 +71,7 @@ class TestAccuracyRate:
     def test_all_validated(self) -> None:
         """All events validated should give accuracy near 1.0."""
         engine = SourceReliabilityEngine(decay_factor=0.95)
-        records = [
-            _make_record(event_validated=True, hours_offset=float(i))
-            for i in range(10)
-        ]
+        records = [_make_record(event_validated=True, hours_offset=float(i)) for i in range(10)]
         scores = engine.compute_reliability(records, total_events=10)
         assert len(scores) == 1
         assert scores[0].accuracy_rate == pytest.approx(1.0)
@@ -84,10 +79,7 @@ class TestAccuracyRate:
     def test_none_validated(self) -> None:
         """No events validated should give accuracy of 0.0."""
         engine = SourceReliabilityEngine(decay_factor=0.95)
-        records = [
-            _make_record(event_validated=False, hours_offset=float(i))
-            for i in range(10)
-        ]
+        records = [_make_record(event_validated=False, hours_offset=float(i)) for i in range(10)]
         scores = engine.compute_reliability(records, total_events=10)
         assert scores[0].accuracy_rate == pytest.approx(0.0)
 
@@ -121,7 +113,7 @@ class TestTimeliness:
     def test_immediate_reporting(self) -> None:
         """Source reporting at same time as validation gets high timeliness."""
         engine = SourceReliabilityEngine()
-        base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        base = datetime(2024, 1, 1, tzinfo=UTC)
         records = [
             SourceValidationRecord(
                 source_id="fast_source",
@@ -141,7 +133,7 @@ class TestTimeliness:
     def test_slow_reporting(self) -> None:
         """Source reporting 24 hours after gets lower timeliness."""
         engine = SourceReliabilityEngine()
-        base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        base = datetime(2024, 1, 1, tzinfo=UTC)
         records = [
             SourceValidationRecord(
                 source_id="slow_source",
@@ -161,7 +153,7 @@ class TestTimeliness:
     def test_faster_is_better(self) -> None:
         """Faster reporting source should have higher timeliness."""
         engine = SourceReliabilityEngine()
-        base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        base = datetime(2024, 1, 1, tzinfo=UTC)
         fast_records = [
             SourceValidationRecord(
                 source_id="fast",
@@ -195,7 +187,7 @@ class TestTimeliness:
     def test_no_validation_timestamp(self) -> None:
         """Records without validation timestamp give neutral score of 0.5."""
         engine = SourceReliabilityEngine()
-        base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        base = datetime(2024, 1, 1, tzinfo=UTC)
         records = [
             SourceValidationRecord(
                 source_id="pending",
@@ -214,7 +206,7 @@ class TestTimeliness:
     def test_relative_timeliness_with_event_id(self) -> None:
         """When event_id is provided, timeliness is relative to earliest reporter."""
         engine = SourceReliabilityEngine()
-        base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        base = datetime(2024, 1, 1, tzinfo=UTC)
         # Source A reports event "evt1" at base+0h (first)
         # Source B reports event "evt1" at base+6h (6 hours later)
         records = [
@@ -254,7 +246,7 @@ class TestTimeliness:
     def test_fallback_to_validation_delay_without_event_id(self) -> None:
         """Without event_id, falls back to report-to-validation delay."""
         engine = SourceReliabilityEngine()
-        base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        base = datetime(2024, 1, 1, tzinfo=UTC)
         records = [
             SourceValidationRecord(
                 source_id="legacy_source",
@@ -279,18 +271,14 @@ class TestCoverage:
     def test_full_coverage(self) -> None:
         """Source reporting all events gets coverage of 1.0."""
         engine = SourceReliabilityEngine()
-        records = [
-            _make_record(hours_offset=float(i)) for i in range(10)
-        ]
+        records = [_make_record(hours_offset=float(i)) for i in range(10)]
         scores = engine.compute_reliability(records, total_events=10)
         assert scores[0].coverage_rate == pytest.approx(1.0)
 
     def test_partial_coverage(self) -> None:
         """Source reporting half the events gets coverage of 0.5."""
         engine = SourceReliabilityEngine()
-        records = [
-            _make_record(hours_offset=float(i)) for i in range(5)
-        ]
+        records = [_make_record(hours_offset=float(i)) for i in range(5)]
         scores = engine.compute_reliability(records, total_events=10)
         assert scores[0].coverage_rate == pytest.approx(0.5)
 
@@ -308,20 +296,14 @@ class TestFalsePositiveRate:
     def test_no_false_positives(self) -> None:
         """Source with no false positives gets FP rate of 0.0."""
         engine = SourceReliabilityEngine()
-        records = [
-            _make_record(is_false_positive=False, hours_offset=float(i))
-            for i in range(10)
-        ]
+        records = [_make_record(is_false_positive=False, hours_offset=float(i)) for i in range(10)]
         scores = engine.compute_reliability(records, total_events=10)
         assert scores[0].false_positive_rate == pytest.approx(0.0)
 
     def test_all_false_positives(self) -> None:
         """Source with all false positives gets FP rate of 1.0."""
         engine = SourceReliabilityEngine()
-        records = [
-            _make_record(is_false_positive=True, hours_offset=float(i))
-            for i in range(10)
-        ]
+        records = [_make_record(is_false_positive=True, hours_offset=float(i)) for i in range(10)]
         scores = engine.compute_reliability(records, total_events=10)
         assert scores[0].false_positive_rate == pytest.approx(1.0)
 
@@ -345,8 +327,7 @@ class TestConsistency:
         """Source with no contradictions gets consistency of 1.0."""
         engine = SourceReliabilityEngine()
         records = [
-            _make_record(contradicts_reliable=False, hours_offset=float(i))
-            for i in range(10)
+            _make_record(contradicts_reliable=False, hours_offset=float(i)) for i in range(10)
         ]
         scores = engine.compute_reliability(records, total_events=10)
         assert scores[0].consistency_score == pytest.approx(1.0)
@@ -355,8 +336,7 @@ class TestConsistency:
         """Source contradicting everything gets consistency of 0.0."""
         engine = SourceReliabilityEngine()
         records = [
-            _make_record(contradicts_reliable=True, hours_offset=float(i))
-            for i in range(10)
+            _make_record(contradicts_reliable=True, hours_offset=float(i)) for i in range(10)
         ]
         scores = engine.compute_reliability(records, total_events=10)
         assert scores[0].consistency_score == pytest.approx(0.0)
@@ -385,9 +365,7 @@ class TestTrendDetection:
         records = []
         for i in range(12):
             validated = i >= 9  # Last 3 out of 12 are validated
-            records.append(
-                _make_record(event_validated=validated, hours_offset=float(i))
-            )
+            records.append(_make_record(event_validated=validated, hours_offset=float(i)))
         # Override: make first 9 NOT validated, last 3 validated
         # overall: 3/12 = 0.25, recent: 3/3 = 1.0 -> improving
         scores = engine.compute_reliability(records, total_events=12)
@@ -400,9 +378,7 @@ class TestTrendDetection:
         records = []
         for i in range(12):
             validated = i < 9  # First 9 validated, last 3 not
-            records.append(
-                _make_record(event_validated=validated, hours_offset=float(i))
-            )
+            records.append(_make_record(event_validated=validated, hours_offset=float(i)))
         # overall: 9/12 = 0.75, recent: 0/3 = 0.0 -> degrading
         scores = engine.compute_reliability(records, total_events=12)
         assert scores[0].trend == "degrading"
@@ -410,10 +386,7 @@ class TestTrendDetection:
     def test_stable_trend(self) -> None:
         """Consistent performance should show 'stable'."""
         engine = SourceReliabilityEngine(decay_factor=1.0)
-        records = [
-            _make_record(event_validated=True, hours_offset=float(i))
-            for i in range(12)
-        ]
+        records = [_make_record(event_validated=True, hours_offset=float(i)) for i in range(12)]
         scores = engine.compute_reliability(records, total_events=12)
         assert scores[0].trend == "stable"
 
@@ -476,9 +449,7 @@ class TestEdgeCases:
     def test_none_total_events(self) -> None:
         """None total_events should default to total records."""
         engine = SourceReliabilityEngine()
-        records = [
-            _make_record(hours_offset=float(i)) for i in range(5)
-        ]
+        records = [_make_record(hours_offset=float(i)) for i in range(5)]
         scores = engine.compute_reliability(records, total_events=None)
         assert len(scores) == 1
         assert scores[0].coverage_rate == pytest.approx(1.0)
@@ -486,12 +457,8 @@ class TestEdgeCases:
     def test_multiple_sources(self) -> None:
         """Records for multiple sources produce separate scores."""
         engine = SourceReliabilityEngine()
-        records = [
-            _make_record(source_id="source_a", hours_offset=float(i))
-            for i in range(5)
-        ] + [
-            _make_record(source_id="source_b", hours_offset=float(i))
-            for i in range(5)
+        records = [_make_record(source_id="source_a", hours_offset=float(i)) for i in range(5)] + [
+            _make_record(source_id="source_b", hours_offset=float(i)) for i in range(5)
         ]
         scores = engine.compute_reliability(records, total_events=10)
         assert len(scores) == 2
@@ -535,9 +502,7 @@ class TestBoundary:
     def test_all_factor_scores_bounded(self) -> None:
         """All individual factor scores should be in [0.0, 1.0]."""
         engine = SourceReliabilityEngine(min_sample_size=1)
-        records = [
-            _make_record(hours_offset=float(i)) for i in range(10)
-        ]
+        records = [_make_record(hours_offset=float(i)) for i in range(10)]
         scores = engine.compute_reliability(records, total_events=10)
         score = scores[0]
         assert 0.0 <= score.accuracy_rate <= 1.0
@@ -612,9 +577,7 @@ class TestDegrading:
         records = []
         for i in range(12):
             validated = i < 9
-            records.append(
-                _make_record(event_validated=validated, hours_offset=float(i))
-            )
+            records.append(_make_record(event_validated=validated, hours_offset=float(i)))
         engine.compute_reliability(records, total_events=12)
         degrading = engine.detect_degrading(threshold=0.0)
         # Should still flag due to trend even if score is above 0
@@ -643,46 +606,54 @@ class TestNoLLM:
 
     def test_no_llm_imports(self) -> None:
         """Source reliability module should contain no LLM-related imports."""
-        source_path = pathlib.Path(
-            "src/hermes/plugins/research_engine/source_reliability.py"
-        )
+        source_path = pathlib.Path("src/hermes/plugins/research_engine/source_reliability.py")
         source_code = source_path.read_text()
         tree = ast.parse(source_code)
 
         forbidden_modules = {
-            "openai", "anthropic", "langchain", "llama",
-            "transformers", "torch", "tensorflow",
-            "cohere", "ai21", "huggingface",
+            "openai",
+            "anthropic",
+            "langchain",
+            "llama",
+            "transformers",
+            "torch",
+            "tensorflow",
+            "cohere",
+            "ai21",
+            "huggingface",
         }
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     module_name = alias.name.split(".")[0].lower()
-                    assert module_name not in forbidden_modules, (
-                        f"Forbidden LLM import found: {alias.name}"
-                    )
+                    assert (
+                        module_name not in forbidden_modules
+                    ), f"Forbidden LLM import found: {alias.name}"
             elif isinstance(node, ast.ImportFrom):
                 if node.module:
                     module_name = node.module.split(".")[0].lower()
-                    assert module_name not in forbidden_modules, (
-                        f"Forbidden LLM import found: {node.module}"
-                    )
+                    assert (
+                        module_name not in forbidden_modules
+                    ), f"Forbidden LLM import found: {node.module}"
 
     def test_no_llm_function_calls(self) -> None:
         """Source reliability module should not call LLM-related functions."""
-        source_path = pathlib.Path(
-            "src/hermes/plugins/research_engine/source_reliability.py"
-        )
+        source_path = pathlib.Path("src/hermes/plugins/research_engine/source_reliability.py")
         source_code = source_path.read_text()
 
         forbidden_patterns = [
-            "openai", "ChatCompletion", "llm", "gpt",
-            "anthropic", "claude", "langchain",
+            "openai",
+            "ChatCompletion",
+            "llm",
+            "gpt",
+            "anthropic",
+            "claude",
+            "langchain",
         ]
         source_lower = source_code.lower()
         for pattern in forbidden_patterns:
             # Only check in non-comment, non-docstring context
-            assert pattern not in source_lower or pattern in "no llm zone", (
-                f"Forbidden LLM pattern found: {pattern}"
-            )
+            assert (
+                pattern not in source_lower or pattern in "no llm zone"
+            ), f"Forbidden LLM pattern found: {pattern}"

@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .collector import PriceCollector
-from .models import CollectionResult, CollectionStatus, CollectionTask
+from .models import CollectionStatus, CollectionTask
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +29,7 @@ class CollectionRateLimiter:
     time window to avoid exchange API rate limits.
     """
 
-    def __init__(
-        self, max_calls: int = 5, period_seconds: float = 60.0
-    ) -> None:
+    def __init__(self, max_calls: int = 5, period_seconds: float = 60.0) -> None:
         """Initialize the rate limiter.
 
         Args:
@@ -57,19 +55,14 @@ class CollectionRateLimiter:
         while True:
             now = time.monotonic()
             # Remove expired entries
-            self._calls = [
-                t for t in self._calls
-                if now - t < self._period_seconds
-            ]
+            self._calls = [t for t in self._calls if now - t < self._period_seconds]
             if len(self._calls) < self._max_calls:
                 self._calls.append(now)
                 return
             # Wait for the oldest call to expire
             wait_time = self._period_seconds - (now - self._calls[0])
             if wait_time > 0:
-                logger.debug(
-                    "Collection rate limit reached, waiting %.1fs", wait_time
-                )
+                logger.debug("Collection rate limit reached, waiting %.1fs", wait_time)
                 await asyncio.sleep(wait_time)
 
 
@@ -108,9 +101,7 @@ class CollectionScheduler:
             on_complete: Optional async callback(CollectionResult) on task completion.
         """
         self._collector = collector or PriceCollector()
-        self._rate_limiter = CollectionRateLimiter(
-            rate_limit_calls, rate_limit_period
-        )
+        self._rate_limiter = CollectionRateLimiter(rate_limit_calls, rate_limit_period)
         self._queue: list[ScheduledCheck] = []
         self._running = False
         self._task: asyncio.Task[None] | None = None
@@ -210,9 +201,7 @@ class CollectionScheduler:
         await self._rate_limiter.acquire()
 
         # Perform the collection
-        await self._collector.collect_at_interval(
-            scheduled.task, scheduled.interval_label
-        )
+        await self._collector.collect_at_interval(scheduled.task, scheduled.interval_label)
 
         # Remove interval from the task
         task = scheduled.task

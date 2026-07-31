@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import math
 import statistics
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from hermes.core.logging import get_logger
 
@@ -99,7 +100,9 @@ class MetricsRegistry:
             raise KeyError(f"Metric '{name}' is not registered")
 
         result = self._metrics[name](data)
-        logger.debug("metric_computed", metric_name=name, value=result.value, sample_size=result.sample_size)
+        logger.debug(
+            "metric_computed", metric_name=name, value=result.value, sample_size=result.sample_size
+        )
         return result
 
     def compute_windowed_metric(
@@ -216,7 +219,7 @@ class MetricsRegistry:
         max_dd = 0.0
 
         for ret in returns:
-            equity *= (1 + ret / 100.0)
+            equity *= 1 + ret / 100.0
             if equity > peak:
                 peak = equity
             dd = (peak - equity) / peak if peak > 0 else 0.0

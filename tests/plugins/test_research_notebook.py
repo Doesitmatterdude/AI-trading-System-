@@ -17,7 +17,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 from decimal import Decimal
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -83,9 +83,7 @@ class TestExchangeComparisonExperiment:
         ]
         result_b = SearchResult(events=events_b, total_count=3)
 
-        search_engine.search_listings_by_exchange = AsyncMock(
-            side_effect=[result_a, result_b]
-        )
+        search_engine.search_listings_by_exchange = AsyncMock(side_effect=[result_a, result_b])
 
         experiment = ExchangeComparisonExperiment(
             exchange_a="bitget",
@@ -112,9 +110,7 @@ class TestExchangeComparisonExperiment:
         ]
         result = SearchResult(events=events, total_count=2)
 
-        search_engine.search_listings_by_exchange = AsyncMock(
-            return_value=result
-        )
+        search_engine.search_listings_by_exchange = AsyncMock(return_value=result)
 
         experiment = ExchangeComparisonExperiment(
             exchange_a="bitget",
@@ -132,9 +128,7 @@ class TestExchangeComparisonExperiment:
         search_engine = MagicMock()
 
         empty_result = SearchResult(events=[], total_count=0)
-        search_engine.search_listings_by_exchange = AsyncMock(
-            return_value=empty_result
-        )
+        search_engine.search_listings_by_exchange = AsyncMock(return_value=empty_result)
 
         experiment = ExchangeComparisonExperiment(
             exchange_a="bitget",
@@ -209,9 +203,7 @@ class TestRegimeComparisonExperiment:
 
         # All regimes return empty for this event type
         empty_result = SearchResult(events=[], total_count=0)
-        search_engine.search_by_market_condition = AsyncMock(
-            return_value=empty_result
-        )
+        search_engine.search_by_market_condition = AsyncMock(return_value=empty_result)
 
         experiment = RegimeComparisonExperiment(
             event_type=EventCategory.TOKEN_BURN,
@@ -239,9 +231,7 @@ class TestRegimeComparisonExperiment:
         ]
         mixed_result = SearchResult(events=mixed_events, total_count=3)
 
-        search_engine.search_by_market_condition = AsyncMock(
-            return_value=mixed_result
-        )
+        search_engine.search_by_market_condition = AsyncMock(return_value=mixed_result)
 
         experiment = RegimeComparisonExperiment(
             event_type=EventCategory.LISTING,
@@ -448,9 +438,7 @@ class TestExperimentResultStructure:
         ]
         result = SearchResult(events=events, total_count=2)
 
-        search_engine.search_listings_by_exchange = AsyncMock(
-            return_value=result
-        )
+        search_engine.search_listings_by_exchange = AsyncMock(return_value=result)
 
         experiment = ExchangeComparisonExperiment(
             exchange_a="exchange_a",
@@ -521,9 +509,7 @@ class TestEdgeCases:
         ]
         result = SearchResult(events=events, total_count=2)
 
-        search_engine.search_listings_by_exchange = AsyncMock(
-            return_value=result
-        )
+        search_engine.search_listings_by_exchange = AsyncMock(return_value=result)
 
         experiment = ExchangeComparisonExperiment(
             exchange_a="bitget",
@@ -570,9 +556,7 @@ class TestEdgeCases:
         single_result = SearchResult(events=single_event, total_count=1)
 
         # Test ThresholdFilterExperiment
-        search_engine.search_listings_by_min_gain = AsyncMock(
-            return_value=single_result
-        )
+        search_engine.search_listings_by_min_gain = AsyncMock(return_value=single_result)
         exp = ThresholdFilterExperiment(threshold_pct=10.0, search_engine=search_engine)
         result = run_async(exp.run())
         assert result.results["matching_count"] == 1
@@ -628,6 +612,6 @@ class TestEdgeCases:
 
         lowered = source.lower()
         for provider in ("openai", "anthropic", "claude", "gemini", "chatgpt", "gpt-4"):
-            assert provider not in lowered, (
-                f"Forbidden provider reference found in notebook.py: {provider}"
-            )
+            assert (
+                provider not in lowered
+            ), f"Forbidden provider reference found in notebook.py: {provider}"

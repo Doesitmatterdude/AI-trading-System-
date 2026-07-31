@@ -83,8 +83,11 @@ class TestExplanationDataclass:
     def test_explanation_full(self) -> None:
         """Explanation with all fields populated."""
         ev = Evidence(
-            factor="test", value="val", weight=0.5,
-            direction="supporting", source="test_engine",
+            factor="test",
+            value="val",
+            weight=0.5,
+            direction="supporting",
+            source="test_engine",
         )
         expl = Explanation(
             conclusion="Strong buy signal",
@@ -114,8 +117,11 @@ class TestBuildSimilarityExplanation:
             SimilarEvent(event_id="evt_3", similarity_score=0.75, outcome="dump"),
         ]
         distribution = ProbabilityDistribution(
-            pump_pct=66.7, dump_pct=33.3, neutral_pct=0.0,
-            average_return=3.33, sample_size=3,
+            pump_pct=66.7,
+            dump_pct=33.3,
+            neutral_pct=0.0,
+            average_return=3.33,
+            sample_size=3,
         )
         result = builder.build_similarity_explanation(similar_events, distribution)
         assert isinstance(result, Explanation)
@@ -141,8 +147,11 @@ class TestBuildSimilarityExplanation:
             SimilarEvent(event_id="evt_2", similarity_score=0.8, outcome="dump"),
         ]
         distribution = ProbabilityDistribution(
-            pump_pct=0.0, dump_pct=100.0, neutral_pct=0.0,
-            average_return=-10.0, sample_size=2,
+            pump_pct=0.0,
+            dump_pct=100.0,
+            neutral_pct=0.0,
+            average_return=-10.0,
+            sample_size=2,
         )
         result = builder.build_similarity_explanation(similar_events, distribution)
         assert "dump" in result.conclusion
@@ -152,8 +161,11 @@ class TestBuildSimilarityExplanation:
         """Should flag risk when sample size is small."""
         builder = ExplanationBuilder()
         distribution = ProbabilityDistribution(
-            pump_pct=50.0, dump_pct=50.0, neutral_pct=0.0,
-            average_return=0.0, sample_size=5,
+            pump_pct=50.0,
+            dump_pct=50.0,
+            neutral_pct=0.0,
+            average_return=0.0,
+            sample_size=5,
         )
         result = builder.build_similarity_explanation([], distribution)
         assert any("Small sample" in r for r in result.risk_factors)
@@ -176,8 +188,11 @@ class TestBuildSimilarityExplanation:
             SimilarEvent(event_id="evt_2", similarity_score=0.80, outcome="dump"),
         ]
         distribution = ProbabilityDistribution(
-            pump_pct=50.0, dump_pct=50.0, neutral_pct=0.0,
-            average_return=0.0, sample_size=2,
+            pump_pct=50.0,
+            dump_pct=50.0,
+            neutral_pct=0.0,
+            average_return=0.0,
+            sample_size=2,
         )
         result = builder.build_similarity_explanation(similar_events, distribution)
         assert result.similar_events_summary is not None
@@ -355,10 +370,7 @@ class TestBuildCorrelationExplanation:
         )
         result = builder.build_correlation_explanation(corr)
         assert any("not statistically significant" in r for r in result.risk_factors)
-        assert any(
-            e.factor == "statistical_significance"
-            for e in result.counter_evidence
-        )
+        assert any(e.factor == "statistical_significance" for e in result.counter_evidence)
 
     def test_empty_factors(self) -> None:
         """Should handle empty factors dict."""
@@ -394,9 +406,7 @@ class TestBuildRegimeExplanation:
             evidence=["No strong signal"],
         )
         result = builder.build_regime_explanation(classification)
-        assert any(
-            e.factor == "regime_ambiguity" for e in result.counter_evidence
-        )
+        assert any(e.factor == "regime_ambiguity" for e in result.counter_evidence)
 
     def test_panic_regime_risk(self) -> None:
         """Panic regime should flag reversal risk."""
@@ -431,8 +441,11 @@ class TestBuildCompositeExplanation:
             SimilarEvent(event_id="evt_1", similarity_score=0.9, outcome="pump"),
         ]
         distribution = ProbabilityDistribution(
-            pump_pct=70.0, dump_pct=20.0, neutral_pct=10.0,
-            average_return=5.0, sample_size=5,
+            pump_pct=70.0,
+            dump_pct=20.0,
+            neutral_pct=10.0,
+            average_return=5.0,
+            sample_size=5,
         )
         profile = EventImpactProfile(
             event_type=EventCategory.LISTING,
@@ -522,8 +535,11 @@ class TestBuildCompositeExplanation:
             SimilarEvent(event_id="e1", similarity_score=0.9, outcome="pump"),
         ]
         dist = ProbabilityDistribution(
-            pump_pct=100.0, dump_pct=0.0, neutral_pct=0.0,
-            average_return=10.0, sample_size=1,
+            pump_pct=100.0,
+            dump_pct=0.0,
+            neutral_pct=0.0,
+            average_return=10.0,
+            sample_size=1,
         )
         result = builder.build_composite_explanation(
             similar_events=similar_events,
@@ -598,8 +614,11 @@ class TestSimilarityConfidenceOutcomeCertainty:
         """100% dominant outcome with large sample should give high confidence."""
         builder = ExplanationBuilder()
         distribution = ProbabilityDistribution(
-            pump_pct=100.0, dump_pct=0.0, neutral_pct=0.0,
-            average_return=10.0, sample_size=100,
+            pump_pct=100.0,
+            dump_pct=0.0,
+            neutral_pct=0.0,
+            average_return=10.0,
+            sample_size=100,
         )
         result = builder.build_similarity_explanation([], distribution)
         # data_quality ~1.0, outcome_certainty = 1.0
@@ -609,8 +628,11 @@ class TestSimilarityConfidenceOutcomeCertainty:
         """33/33/33 split should give low confidence regardless of sample size."""
         builder = ExplanationBuilder()
         distribution = ProbabilityDistribution(
-            pump_pct=33.33, dump_pct=33.33, neutral_pct=33.34,
-            average_return=0.0, sample_size=100,
+            pump_pct=33.33,
+            dump_pct=33.33,
+            neutral_pct=33.34,
+            average_return=0.0,
+            sample_size=100,
         )
         result = builder.build_similarity_explanation([], distribution)
         # data_quality ~1.0, but outcome_certainty ~0.0
@@ -620,8 +642,11 @@ class TestSimilarityConfidenceOutcomeCertainty:
         """66/17/17 split should give moderate confidence."""
         builder = ExplanationBuilder()
         distribution = ProbabilityDistribution(
-            pump_pct=66.7, dump_pct=16.65, neutral_pct=16.65,
-            average_return=5.0, sample_size=100,
+            pump_pct=66.7,
+            dump_pct=16.65,
+            neutral_pct=16.65,
+            average_return=5.0,
+            sample_size=100,
         )
         result = builder.build_similarity_explanation([], distribution)
         # data_quality ~1.0, outcome_certainty = (66.7 - 33.33) / (100 - 33.33) ~ 0.5
@@ -639,8 +664,11 @@ class TestCompositeConfidenceWeighting:
             SimilarEvent(event_id="e1", similarity_score=0.9, outcome="pump"),
         ]
         dist = ProbabilityDistribution(
-            pump_pct=100.0, dump_pct=0.0, neutral_pct=0.0,
-            average_return=10.0, sample_size=2,
+            pump_pct=100.0,
+            dump_pct=0.0,
+            neutral_pct=0.0,
+            average_return=10.0,
+            sample_size=2,
         )
         # Regime with high confidence
         regime = RegimeClassification(
@@ -692,17 +720,13 @@ class TestOutcomeCertaintyComputation:
     def test_even_split(self) -> None:
         """33.33/33.33/33.33 should give certainty of 0.0."""
         builder = ExplanationBuilder()
-        dist = ProbabilityDistribution(
-            pump_pct=33.33, dump_pct=33.33, neutral_pct=33.34
-        )
+        dist = ProbabilityDistribution(pump_pct=33.33, dump_pct=33.33, neutral_pct=33.34)
         assert builder._compute_outcome_certainty(dist) == pytest.approx(0.0, abs=0.01)
 
     def test_two_thirds_dominant(self) -> None:
         """66.67/16.67/16.67 gives certainty ~0.5."""
         builder = ExplanationBuilder()
-        dist = ProbabilityDistribution(
-            pump_pct=66.67, dump_pct=16.67, neutral_pct=16.66
-        )
+        dist = ProbabilityDistribution(pump_pct=66.67, dump_pct=16.67, neutral_pct=16.66)
         expected = (66.67 - 100.0 / 3.0) / (100.0 - 100.0 / 3.0)
         assert builder._compute_outcome_certainty(dist) == pytest.approx(expected, abs=0.01)
 
@@ -717,9 +741,18 @@ class TestNoLLMCalls:
         tree = ast.parse(source)
 
         forbidden_modules = {
-            "openai", "anthropic", "langchain", "transformers",
-            "torch", "tensorflow", "keras", "huggingface",
-            "llm", "gpt", "chatgpt", "claude",
+            "openai",
+            "anthropic",
+            "langchain",
+            "transformers",
+            "torch",
+            "tensorflow",
+            "keras",
+            "huggingface",
+            "llm",
+            "gpt",
+            "chatgpt",
+            "claude",
         }
 
         for node in ast.walk(tree):
@@ -727,13 +760,11 @@ class TestNoLLMCalls:
                 for alias in node.names:
                     module_name = alias.name.lower()
                     assert not any(
-                        forbidden in module_name
-                        for forbidden in forbidden_modules
+                        forbidden in module_name for forbidden in forbidden_modules
                     ), f"Forbidden import found: {alias.name}"
             elif isinstance(node, ast.ImportFrom):
                 if node.module:
                     module_name = node.module.lower()
                     assert not any(
-                        forbidden in module_name
-                        for forbidden in forbidden_modules
+                        forbidden in module_name for forbidden in forbidden_modules
                     ), f"Forbidden import found: {node.module}"

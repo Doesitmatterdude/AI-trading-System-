@@ -112,9 +112,7 @@ class StorageBackend(ABC):
         """
 
     @abstractmethod
-    def query_by_event(
-        self, event_type: str, token: str
-    ) -> list[DecisionRecord]:
+    def query_by_event(self, event_type: str, token: str) -> list[DecisionRecord]:
         """Query decisions by event type and token.
 
         Args:
@@ -126,9 +124,7 @@ class StorageBackend(ABC):
         """
 
     @abstractmethod
-    def query_by_range(
-        self, start: datetime, end: datetime
-    ) -> list[DecisionRecord]:
+    def query_by_range(self, start: datetime, end: datetime) -> list[DecisionRecord]:
         """Query decisions within a time range.
 
         Args:
@@ -141,7 +137,10 @@ class StorageBackend(ABC):
 
     @abstractmethod
     def update_outcome(
-        self, decision_id: str, outcome: str, outcome_measured_at: datetime,
+        self,
+        decision_id: str,
+        outcome: str,
+        outcome_measured_at: datetime,
         outcome_return_pct: float | None = None,
     ) -> bool:
         """Update the outcome for a decision record.
@@ -207,9 +206,7 @@ class InMemoryBackend(StorageBackend):
             return None
         return self._records[idx]
 
-    def query_by_event(
-        self, event_type: str, token: str
-    ) -> list[DecisionRecord]:
+    def query_by_event(self, event_type: str, token: str) -> list[DecisionRecord]:
         """Query decisions by event type and token.
 
         Args:
@@ -222,13 +219,10 @@ class InMemoryBackend(StorageBackend):
         return [
             r
             for r in self._records
-            if r.event.event_type.value == event_type
-            and r.event.token_symbol == token
+            if r.event.event_type.value == event_type and r.event.token_symbol == token
         ]
 
-    def query_by_range(
-        self, start: datetime, end: datetime
-    ) -> list[DecisionRecord]:
+    def query_by_range(self, start: datetime, end: datetime) -> list[DecisionRecord]:
         """Query decisions within a time range.
 
         Args:
@@ -238,12 +232,13 @@ class InMemoryBackend(StorageBackend):
         Returns:
             List of decision records within the range.
         """
-        return [
-            r for r in self._records if start <= r.timestamp <= end
-        ]
+        return [r for r in self._records if start <= r.timestamp <= end]
 
     def update_outcome(
-        self, decision_id: str, outcome: str, outcome_measured_at: datetime,
+        self,
+        decision_id: str,
+        outcome: str,
+        outcome_measured_at: datetime,
         outcome_return_pct: float | None = None,
     ) -> bool:
         """Update the outcome for a decision record.
@@ -329,9 +324,7 @@ class AuditTrail:
             logger.debug("decision_not_found", decision_id=decision_id)
         return record
 
-    def get_decisions_for_event(
-        self, event_type: str, token: str
-    ) -> list[DecisionRecord]:
+    def get_decisions_for_event(self, event_type: str, token: str) -> list[DecisionRecord]:
         """Get all decisions for a specific event type and token.
 
         Args:
@@ -350,9 +343,7 @@ class AuditTrail:
         )
         return results
 
-    def get_decisions_in_range(
-        self, start: datetime, end: datetime
-    ) -> list[DecisionRecord]:
+    def get_decisions_in_range(self, start: datetime, end: datetime) -> list[DecisionRecord]:
         """Get all decisions within a time range.
 
         Args:
@@ -371,9 +362,7 @@ class AuditTrail:
         )
         return results
 
-    def record_outcome(
-        self, decision_id: str, outcome: str, return_pct: float
-    ) -> None:
+    def record_outcome(self, decision_id: str, outcome: str, return_pct: float) -> None:
         """Record the actual outcome for a decision.
 
         Args:
@@ -515,9 +504,7 @@ class AuditTrail:
                 }
                 for se in record.similar_events
             ],
-            "impact_profile": self._serialize_impact_profile(
-                record.impact_profile
-            ),
+            "impact_profile": self._serialize_impact_profile(record.impact_profile),
             "correlation_results": [
                 {
                     "factors": cr.factors,
@@ -541,9 +528,7 @@ class AuditTrail:
             "outcome": record.outcome,
             "outcome_return_pct": record.outcome_return_pct,
             "outcome_measured_at": (
-                record.outcome_measured_at.isoformat()
-                if record.outcome_measured_at
-                else None
+                record.outcome_measured_at.isoformat() if record.outcome_measured_at else None
             ),
         }
 
@@ -565,9 +550,11 @@ class AuditTrail:
         if profile is None:
             return None
         return {
-            "event_type": profile.event_type.value
-            if hasattr(profile.event_type, "value")
-            else str(profile.event_type),
+            "event_type": (
+                profile.event_type.value
+                if hasattr(profile.event_type, "value")
+                else str(profile.event_type)
+            ),
             "sample_size": profile.sample_size,
             "avg_return_1h": profile.avg_return_1h,
             "avg_return_4h": profile.avg_return_4h,

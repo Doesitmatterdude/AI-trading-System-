@@ -9,7 +9,6 @@ This is a NO LLM zone - purely deterministic Python.
 
 from __future__ import annotations
 
-import math
 import statistics
 import time
 import uuid
@@ -300,17 +299,12 @@ class ReplayEngine:
             DecisionRecord capturing the full pipeline output.
         """
         # Step 1: Classify market regime
-        regime_classification = self._regime_engine.classify(
-            market_context=event.market_context
-        )
+        regime_classification = self._regime_engine.classify(market_context=event.market_context)
 
         # Step 2: Find similar historical events (look-ahead bias prevention)
         # Only use events that occurred BEFORE this event
         historical_vectors = [pe.feature_vector for pe in prior_events]
-        outcomes_map = {
-            pe.feature_vector.event_id: pe.actual_outcome
-            for pe in prior_events
-        }
+        outcomes_map = {pe.feature_vector.event_id: pe.actual_outcome for pe in prior_events}
 
         similar_events = self._similarity_engine.find_similar(
             target=event.feature_vector,
@@ -469,8 +463,7 @@ class ReplayEngine:
 
         # Win rate: % of BUY decisions where actual return was positive
         buy_returns = [
-            d.outcome_return_pct for d in buy_decisions
-            if d.outcome_return_pct is not None
+            d.outcome_return_pct for d in buy_decisions if d.outcome_return_pct is not None
         ]
         wins = sum(1 for r in buy_returns if r > 0.0)
         win_rate = (wins / len(buy_returns) * 100.0) if buy_returns else 0.0
@@ -498,15 +491,18 @@ class ReplayEngine:
         # False Positive: BUY decision and actual outcome is not positive
         # False Negative: non-BUY decision but actual outcome was positive
         true_positives = sum(
-            1 for d in buy_decisions
+            1
+            for d in buy_decisions
             if d.outcome_return_pct is not None and d.outcome_return_pct > 0.0
         )
         false_positives = sum(
-            1 for d in buy_decisions
+            1
+            for d in buy_decisions
             if d.outcome_return_pct is not None and d.outcome_return_pct <= 0.0
         )
         false_negatives = sum(
-            1 for d in decisions
+            1
+            for d in decisions
             if d.final_recommendation != "BUY"
             and d.outcome_return_pct is not None
             and d.outcome_return_pct > 0.0
@@ -568,10 +564,7 @@ class ReplayEngine:
             }
 
         # Buy-and-hold: average return of ALL events (buy everything)
-        all_returns = [
-            d.outcome_return_pct for d in decisions
-            if d.outcome_return_pct is not None
-        ]
+        all_returns = [d.outcome_return_pct for d in decisions if d.outcome_return_pct is not None]
         buy_hold_avg = statistics.mean(all_returns) if all_returns else 0.0
 
         # Random baseline: 50/50 chance of buying each event

@@ -139,9 +139,7 @@ class ResearchEnginePlugin(HermesPlugin):
             await self.initialize()
 
         self._running = True
-        self._snapshot_task = asyncio.create_task(
-            self._snapshot_loop()
-        )
+        self._snapshot_task = asyncio.create_task(self._snapshot_loop())
         logger.info("Research Engine started")
 
     async def stop(self) -> None:
@@ -195,13 +193,9 @@ class ResearchEnginePlugin(HermesPlugin):
             raise RuntimeError("FeatureEngineer not initialized. Call initialize() first.")
 
         # Step 1: Validate
-        validation_result = self._validator.validate_event(
-            event, existing_sources=[]
-        )
+        validation_result = self._validator.validate_event(event, existing_sources=[])
 
         # Step 2: Quality checks
-        dedup_key = f"{event.token_symbol}:{event.event_type}:{event.event_date}"
-
         # Check for invalid symbol
         if self._quality_checker.check_invalid_symbol(event.token_symbol):
             logger.warning(
@@ -226,9 +220,7 @@ class ResearchEnginePlugin(HermesPlugin):
             "token_symbol": event.token_symbol,
             "event_date": event.event_date,
         }
-        corrupted_fields = self._quality_checker.check_corrupted_record(
-            record_dict
-        )
+        corrupted_fields = self._quality_checker.check_corrupted_record(record_dict)
         if corrupted_fields:
             logger.warning(
                 "Event has corrupted fields %s: %s",
@@ -240,16 +232,12 @@ class ResearchEnginePlugin(HermesPlugin):
         event_id = await self._persistence.persist_event(event)
 
         # Step 4: Update validation status
-        await self._persistence.update_validation_status(
-            event_id, validation_result
-        )
+        await self._persistence.update_validation_status(event_id, validation_result)
 
         # Step 5: Compute and persist features
         features = self._feature_engineer.compute_features(event)
-        features = FeatureVector_with_id(features, event_id)
-        await self._feature_engineer.persist_features(
-            event_id, features, self._session_factory
-        )
+        features = feature_vector_with_id(features, event_id)
+        await self._feature_engineer.persist_features(event_id, features, self._session_factory)
 
         logger.info("Event submitted and processed: %s", event_id)
         return event_id
@@ -308,9 +296,7 @@ class ResearchEnginePlugin(HermesPlugin):
         logger.info("Backfill task started: %s (%s)", task_name, task_id)
         return task_id
 
-    async def get_backfill_status(
-        self, task_id: str
-    ) -> BackfillTask | None:
+    async def get_backfill_status(self, task_id: str) -> BackfillTask | None:
         """Get the status of a backfill task.
 
         Args:
@@ -337,9 +323,7 @@ class ResearchEnginePlugin(HermesPlugin):
         while self._running:
             try:
                 snapshot = await self._snapshot_collector.capture_snapshot()
-                await self._snapshot_collector.persist_snapshot(
-                    snapshot, self._session_factory
-                )
+                await self._snapshot_collector.persist_snapshot(snapshot, self._session_factory)
                 logger.debug("Market snapshot captured")
             except asyncio.CancelledError:
                 raise
@@ -349,7 +333,7 @@ class ResearchEnginePlugin(HermesPlugin):
             await asyncio.sleep(self._snapshot_interval)
 
 
-def FeatureVector_with_id(features: Any, event_id: str) -> Any:
+def feature_vector_with_id(features: Any, event_id: str) -> Any:
     """Set event_id on a FeatureVector instance.
 
     Args:

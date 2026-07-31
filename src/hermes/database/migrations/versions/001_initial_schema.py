@@ -7,9 +7,10 @@ Create Date: 2025-01-20
 Creates all tables defined in hermes.database.models as of the
 Architecture Freeze baseline.
 """
+
 from __future__ import annotations
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
@@ -17,9 +18,9 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "001_initial"
-down_revision: Union[str, None] = None
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -330,13 +331,19 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["token_id"], ["tokens.id"], ondelete="CASCADE"),
         sa.UniqueConstraint(
-            "token_id", "exchange", "trading_pair", "timeframe", "candle_timestamp",
+            "token_id",
+            "exchange",
+            "trading_pair",
+            "timeframe",
+            "candle_timestamp",
             name="uq_historical_price",
         ),
     )
     op.create_index("ix_historical_prices_token_id", "historical_prices", ["token_id"])
     op.create_index("ix_historical_prices_timeframe", "historical_prices", ["timeframe"])
-    op.create_index("ix_historical_prices_candle_timestamp", "historical_prices", ["candle_timestamp"])
+    op.create_index(
+        "ix_historical_prices_candle_timestamp", "historical_prices", ["candle_timestamp"]
+    )
 
     # historical_volumes
     op.create_table(
@@ -367,13 +374,19 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["token_id"], ["tokens.id"], ondelete="CASCADE"),
         sa.UniqueConstraint(
-            "token_id", "exchange", "trading_pair", "timeframe", "volume_timestamp",
+            "token_id",
+            "exchange",
+            "trading_pair",
+            "timeframe",
+            "volume_timestamp",
             name="uq_historical_volume",
         ),
     )
     op.create_index("ix_historical_volumes_token_id", "historical_volumes", ["token_id"])
     op.create_index("ix_historical_volumes_timeframe", "historical_volumes", ["timeframe"])
-    op.create_index("ix_historical_volumes_volume_timestamp", "historical_volumes", ["volume_timestamp"])
+    op.create_index(
+        "ix_historical_volumes_volume_timestamp", "historical_volumes", ["volume_timestamp"]
+    )
 
     # historical_predictions
     op.create_table(
@@ -414,9 +427,15 @@ def upgrade() -> None:
     )
     op.create_index("ix_historical_predictions_token_id", "historical_predictions", ["token_id"])
     op.create_index("ix_historical_predictions_event_id", "historical_predictions", ["event_id"])
-    op.create_index("ix_historical_predictions_prediction_type", "historical_predictions", ["prediction_type"])
-    op.create_index("ix_historical_predictions_is_correct", "historical_predictions", ["is_correct"])
-    op.create_index("idx_historical_predictions_created_at", "historical_predictions", ["created_at"])
+    op.create_index(
+        "ix_historical_predictions_prediction_type", "historical_predictions", ["prediction_type"]
+    )
+    op.create_index(
+        "ix_historical_predictions_is_correct", "historical_predictions", ["is_correct"]
+    )
+    op.create_index(
+        "idx_historical_predictions_created_at", "historical_predictions", ["created_at"]
+    )
 
     # alerts
     op.create_table(

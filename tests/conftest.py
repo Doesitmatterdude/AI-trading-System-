@@ -68,9 +68,7 @@ def pytest_report_header(config: pytest.Config) -> list[str]:
     return lines
 
 
-def pytest_collection_modifyitems(
-    config: pytest.Config, items: list[pytest.Item]
-) -> None:
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Auto-mark tests ``unit`` and skip ``integration`` tests while stubbed."""
     skip_integration = pytest.mark.skip(
         reason=f"integration test: stubbed in sandbox ({', '.join(STUBBED_PACKAGES)})"
@@ -122,7 +120,7 @@ async def async_engine() -> AsyncGenerator[Any, None]:
 
 
 @pytest.fixture
-async def session_factory(async_engine: Any) -> "async_sessionmaker[AsyncSession]":
+async def session_factory(async_engine: Any) -> async_sessionmaker[AsyncSession]:
     """Create a session factory bound to the test engine."""
     return async_sessionmaker(
         async_engine,
@@ -132,14 +130,14 @@ async def session_factory(async_engine: Any) -> "async_sessionmaker[AsyncSession
 
 
 @pytest.fixture
-async def session(session_factory: Any) -> AsyncGenerator["AsyncSession", None]:
+async def session(session_factory: Any) -> AsyncGenerator[AsyncSession, None]:
     """Provide a transactional test session that rolls back after the test."""
     async with session_factory() as sess:
         yield sess
 
 
 @pytest.fixture
-def sample_token() -> "Token":
+def sample_token() -> Token:
     """Create a sample Token instance for testing."""
     return Token(
         symbol="BTC",
@@ -153,7 +151,7 @@ def sample_token() -> "Token":
 
 
 @pytest.fixture
-def sample_event() -> "Event":
+def sample_event() -> Event:
     """Create a sample Event instance for testing."""
     return Event(
         event_type="listing",
@@ -168,7 +166,7 @@ def sample_event() -> "Event":
 
 
 @pytest.fixture
-def sample_exchange_listing() -> "ExchangeListing":
+def sample_exchange_listing() -> ExchangeListing:
     """Create a sample ExchangeListing instance for testing."""
     return ExchangeListing(
         exchange="binance",
@@ -183,7 +181,7 @@ def sample_exchange_listing() -> "ExchangeListing":
 
 
 @pytest.fixture
-def sample_alert() -> "Alert":
+def sample_alert() -> Alert:
     """Create a sample Alert instance for testing."""
     return Alert(
         alert_type="new_listing",

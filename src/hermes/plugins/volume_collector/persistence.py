@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 from decimal import Decimal
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -126,9 +125,7 @@ class VolumePersistence:
 
         return count
 
-    async def find_token_id_by_pair(
-        self, pair: str, exchange: str
-    ) -> int | None:
+    async def find_token_id_by_pair(self, pair: str, exchange: str) -> int | None:
         """Look up a token ID by trading pair and exchange.
 
         Extracts the base symbol from the pair (e.g., 'BTC' from 'BTC/USDT')
@@ -148,10 +145,8 @@ class VolumePersistence:
                 result = await session.execute(
                     select(Token.id).where(Token.symbol == base_symbol).limit(1)
                 )
-                row = result.scalar_one_or_none()
+                row: int | None = result.scalar_one_or_none()
                 return row
         except Exception as e:
-            logger.error(
-                "Failed to look up token for %s: %s", pair, str(e)
-            )
+            logger.error("Failed to look up token for %s: %s", pair, str(e))
             return None

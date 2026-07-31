@@ -124,8 +124,7 @@ class VolumeCollectorPlugin(HermesPlugin):
         )
         self._initialized = True
         logger.info(
-            "VolumeCollectorPlugin initialized "
-            "(interval=%ds, threshold=%.1f, pairs=%d)",
+            "VolumeCollectorPlugin initialized " "(interval=%ds, threshold=%.1f, pairs=%d)",
             self._interval_seconds,
             self._anomaly_threshold,
             len(self._tracked_pairs),
@@ -178,9 +177,7 @@ class VolumeCollectorPlugin(HermesPlugin):
                 token_id = await self._persistence.find_token_id_by_pair(
                     data_point.pair, data_point.exchange
                 )
-                await self._persistence.persist(
-                    data_point, token_id=token_id
-                )
+                await self._persistence.persist(data_point, token_id=token_id)
             except Exception as e:
                 logger.error(
                     "Failed to persist volume for %s: %s",

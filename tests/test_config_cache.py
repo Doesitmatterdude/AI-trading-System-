@@ -7,7 +7,6 @@ on repeated calls (singleton pattern via functools.lru_cache).
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import patch
 
 import pytest
 
@@ -53,7 +52,7 @@ class TestConfigCache:
 
     def test_cache_clear_creates_new_instance(self):
         """After cache_clear(), a new instance should be created."""
-        s1 = get_settings()
+        get_settings()
         get_settings.cache_clear()
         s2 = get_settings()
         # After clearing cache, a new instance is created

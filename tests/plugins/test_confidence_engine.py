@@ -136,9 +136,7 @@ class TestSourceQualityWeighting:
 
     def test_known_reliable_source(self) -> None:
         """Known reliable source should produce high source quality."""
-        engine = ConfidenceEngine(
-            source_weights={"trusted_feed": 0.9, "blog": 0.3}
-        )
+        engine = ConfidenceEngine(source_weights={"trusted_feed": 0.9, "blog": 0.3})
         result = engine.compute_confidence(
             data_age_hours=1.0,
             sources=["trusted_feed"],
@@ -156,9 +154,7 @@ class TestSourceQualityWeighting:
 
     def test_multiple_sources_averaged(self) -> None:
         """Multiple sources should have their qualities averaged."""
-        engine = ConfidenceEngine(
-            source_weights={"high_quality": 0.9, "low_quality": 0.3}
-        )
+        engine = ConfidenceEngine(source_weights={"high_quality": 0.9, "low_quality": 0.3})
         result = engine.compute_confidence(
             data_age_hours=1.0,
             sources=["high_quality", "low_quality"],
@@ -167,9 +163,7 @@ class TestSourceQualityWeighting:
 
     def test_reliable_source_increases_confidence(self) -> None:
         """More reliable source should give higher overall confidence."""
-        engine = ConfidenceEngine(
-            source_weights={"reliable": 0.95, "unreliable": 0.1}
-        )
+        engine = ConfidenceEngine(source_weights={"reliable": 0.95, "unreliable": 0.1})
         result_reliable = engine.compute_confidence(
             data_age_hours=1.0,
             sources=["reliable"],

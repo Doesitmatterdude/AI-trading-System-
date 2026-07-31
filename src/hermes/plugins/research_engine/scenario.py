@@ -216,10 +216,7 @@ class ScenarioEngine:
 
         # Step 3: Find similar events from filtered set
         historical_vectors = [e.feature_vector for e in filtered_events]
-        outcomes_map = {
-            e.feature_vector.event_id: e.actual_outcome
-            for e in filtered_events
-        }
+        outcomes_map = {e.feature_vector.event_id: e.actual_outcome for e in filtered_events}
 
         similar_events = self._similarity_engine.find_similar(
             target=scenario_vector,
@@ -234,8 +231,8 @@ class ScenarioEngine:
         )
 
         # Step 5: Compute impact statistics from filtered events
-        avg_return_24h, avg_return_7d, win_rate, max_gain, max_loss = (
-            self._compute_impact_stats(filtered_events)
+        avg_return_24h, avg_return_7d, win_rate, max_gain, max_loss = self._compute_impact_stats(
+            filtered_events
         )
 
         # Step 6: Compute confidence based on sample size
@@ -422,27 +419,28 @@ class ScenarioEngine:
 
         # Confidence-weighted expected return ranking
         confidence_weighted: list[tuple[str, float]] = [
-            (r.scenario.name, r.confidence * r.avg_return_24h)
-            for r in results
+            (r.scenario.name, r.confidence * r.avg_return_24h) for r in results
         ]
         confidence_weighted.sort(key=lambda x: x[1], reverse=True)
 
         # Side-by-side comparison
         side_by_side: list[dict[str, Any]] = []
         for r in results:
-            side_by_side.append({
-                "scenario_name": r.scenario.name,
-                "scenario_id": r.scenario.scenario_id,
-                "matching_events": r.matching_events,
-                "win_rate": r.win_rate,
-                "avg_return_24h": r.avg_return_24h,
-                "avg_return_7d": r.avg_return_7d,
-                "max_gain": r.max_gain,
-                "max_loss": r.max_loss,
-                "confidence": r.confidence,
-                "risk_assessment": r.risk_assessment,
-                "regime_context": r.regime_context,
-            })
+            side_by_side.append(
+                {
+                    "scenario_name": r.scenario.name,
+                    "scenario_id": r.scenario.scenario_id,
+                    "matching_events": r.matching_events,
+                    "win_rate": r.win_rate,
+                    "avg_return_24h": r.avg_return_24h,
+                    "avg_return_7d": r.avg_return_7d,
+                    "max_gain": r.max_gain,
+                    "max_loss": r.max_loss,
+                    "confidence": r.confidence,
+                    "risk_assessment": r.risk_assessment,
+                    "regime_context": r.regime_context,
+                }
+            )
 
         comparison: dict[str, Any] = {
             "highest_win_rate": highest_wr.scenario.name,
@@ -689,7 +687,9 @@ def create_listing_scenario(
         name=name,
         event_type=EventCategory.LISTING,
         exchange=exchange,
-        exchange_tier=1 if exchange and exchange.lower() in ("binance", "coinbase", "kraken") else None,
+        exchange_tier=(
+            1 if exchange and exchange.lower() in ("binance", "coinbase", "kraken") else None
+        ),
         market_regime=regime,
         sector=sector,
     )

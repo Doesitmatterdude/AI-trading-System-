@@ -25,7 +25,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -60,7 +60,6 @@ from hermes.plugins.research_engine.similarity import (
     SimilarEvent,
     SimilarityEngine,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helper factories
@@ -187,10 +186,12 @@ def _build_replay_engine(
     """Build a ReplayEngine with mocked sub-engines."""
     # Similarity engine mock
     similarity_engine = MagicMock(spec=SimilarityEngine)
-    similarity_engine.find_similar = MagicMock(return_value=[
-        SimilarEvent(event_id="hist_1", similarity_score=0.9, outcome="pump"),
-        SimilarEvent(event_id="hist_2", similarity_score=0.85, outcome="pump"),
-    ])
+    similarity_engine.find_similar = MagicMock(
+        return_value=[
+            SimilarEvent(event_id="hist_1", similarity_score=0.9, outcome="pump"),
+            SimilarEvent(event_id="hist_2", similarity_score=0.85, outcome="pump"),
+        ]
+    )
     similarity_engine.compute_probability_distribution = MagicMock(
         return_value=ProbabilityDistribution(
             pump_pct=pump_pct,
@@ -203,11 +204,13 @@ def _build_replay_engine(
 
     # Regime engine mock
     regime_engine = MagicMock(spec=MarketRegimeEngine)
-    regime_engine.classify = MagicMock(return_value=RegimeClassification(
-        regime=regime,
-        confidence=0.8,
-        evidence=["BTC up 10%"],
-    ))
+    regime_engine.classify = MagicMock(
+        return_value=RegimeClassification(
+            regime=regime,
+            confidence=0.8,
+            evidence=["BTC up 10%"],
+        )
+    )
 
     # Confidence engine mock
     confidence_engine = MagicMock()
@@ -223,22 +226,24 @@ def _build_replay_engine(
 
     # Impact engine mock
     impact_engine = MagicMock()
-    impact_engine.compute_profiles = MagicMock(return_value=[
-        EventImpactProfile(
-            event_type=EventCategory.LISTING,
-            sample_size=50,
-            avg_return_1h=2.0,
-            avg_return_4h=3.0,
-            avg_return_24h=5.0,
-            avg_return_7d=3.0,
-            median_return_24h=4.0,
-            std_dev_24h=7.0,
-            win_rate_24h=70.0,
-            max_impact=20.0,
-            min_impact=-8.0,
-            confidence=0.85,
-        )
-    ])
+    impact_engine.compute_profiles = MagicMock(
+        return_value=[
+            EventImpactProfile(
+                event_type=EventCategory.LISTING,
+                sample_size=50,
+                avg_return_1h=2.0,
+                avg_return_4h=3.0,
+                avg_return_24h=5.0,
+                avg_return_7d=3.0,
+                median_return_24h=4.0,
+                std_dev_24h=7.0,
+                win_rate_24h=70.0,
+                max_impact=20.0,
+                min_impact=-8.0,
+                confidence=0.85,
+            )
+        ]
+    )
 
     # Correlation engine mock
     correlation_engine = MagicMock()
@@ -294,7 +299,6 @@ def _build_replay_engine(
     )
 
 
-
 # ---------------------------------------------------------------------------
 # Tests: Look-Ahead Bias Prevention
 # ---------------------------------------------------------------------------
@@ -309,14 +313,12 @@ class TestLookAheadBiasPrevention:
         events = _generate_events(10)
         config = _make_replay_config()
 
-        result = asyncio.run(engine.run_replay(config, events))
+        asyncio.run(engine.run_replay(config, events))
 
         # After processing, check similarity engine calls
         sim_engine = engine._similarity_engine
         calls = sim_engine.find_similar.call_args_list
 
-        # First event should have 0 prior historical vectors
-        first_call_historical = calls[0][1].get("historical", calls[0][0][1] if len(calls[0][0]) > 1 else [])
         # The first event processed should have empty historical (no prior events)
         # Actually, the mock is called with keyword args
         if calls[0].kwargs:
@@ -366,8 +368,28 @@ class TestAllPumpScenario:
         events = _generate_events(
             count=20,
             outcomes=["pump"] * 20,
-            returns=[5.0, 8.0, 3.0, 12.0, 7.0, 4.0, 6.0, 9.0, 2.0, 11.0,
-                     5.5, 7.5, 4.5, 10.0, 6.5, 3.5, 8.5, 1.5, 13.0, 9.5],
+            returns=[
+                5.0,
+                8.0,
+                3.0,
+                12.0,
+                7.0,
+                4.0,
+                6.0,
+                9.0,
+                2.0,
+                11.0,
+                5.5,
+                7.5,
+                4.5,
+                10.0,
+                6.5,
+                3.5,
+                8.5,
+                1.5,
+                13.0,
+                9.5,
+            ],
         )
         config = _make_replay_config(decision_threshold=0.6)
 
@@ -409,17 +431,35 @@ class TestAllDumpScenario:
         events = _generate_events(
             count=20,
             outcomes=["dump"] * 20,
-            returns=[-5.0, -8.0, -3.0, -12.0, -7.0, -4.0, -6.0, -9.0, -2.0, -11.0,
-                     -5.5, -7.5, -4.5, -10.0, -6.5, -3.5, -8.5, -1.5, -13.0, -9.5],
+            returns=[
+                -5.0,
+                -8.0,
+                -3.0,
+                -12.0,
+                -7.0,
+                -4.0,
+                -6.0,
+                -9.0,
+                -2.0,
+                -11.0,
+                -5.5,
+                -7.5,
+                -4.5,
+                -10.0,
+                -6.5,
+                -3.5,
+                -8.5,
+                -1.5,
+                -13.0,
+                -9.5,
+            ],
         )
         config = _make_replay_config(decision_threshold=0.6)
 
         result = asyncio.run(engine.run_replay(config, events))
 
         # With dump_pct > 50, all decisions should be AVOID
-        buy_count = sum(
-            1 for d in result.decisions_made if d.final_recommendation == "BUY"
-        )
+        buy_count = sum(1 for d in result.decisions_made if d.final_recommendation == "BUY")
         assert buy_count == 0
         # Win rate should be 0 (no BUY decisions)
         assert result.accuracy_metrics["win_rate"] == 0.0
@@ -439,7 +479,6 @@ class TestAllDumpScenario:
 
         # BUY decisions on dump events => 0% win rate
         assert result.accuracy_metrics["win_rate"] == 0.0
-
 
 
 # ---------------------------------------------------------------------------
@@ -472,16 +511,60 @@ class TestMixedOutcomes:
     def test_mixed_with_twenty_plus_events(self) -> None:
         """Verify at least 20 events are processed successfully."""
         engine = _build_replay_engine(pump_pct=55.0, dump_pct=25.0, confidence=0.75)
-        outcomes = ["pump", "dump", "neutral", "pump", "pump",
-                    "dump", "neutral", "pump", "dump", "pump",
-                    "pump", "dump", "neutral", "pump", "dump",
-                    "neutral", "pump", "pump", "dump", "pump",
-                    "pump", "neutral", "dump", "pump", "dump"]
-        returns = [5.0, -3.0, 0.2, 8.0, 4.0,
-                   -7.0, 0.1, 6.0, -2.0, 10.0,
-                   3.0, -5.0, 0.3, 7.0, -4.0,
-                   0.0, 9.0, 2.0, -6.0, 11.0,
-                   4.5, 0.5, -3.5, 6.5, -8.0]
+        outcomes = [
+            "pump",
+            "dump",
+            "neutral",
+            "pump",
+            "pump",
+            "dump",
+            "neutral",
+            "pump",
+            "dump",
+            "pump",
+            "pump",
+            "dump",
+            "neutral",
+            "pump",
+            "dump",
+            "neutral",
+            "pump",
+            "pump",
+            "dump",
+            "pump",
+            "pump",
+            "neutral",
+            "dump",
+            "pump",
+            "dump",
+        ]
+        returns = [
+            5.0,
+            -3.0,
+            0.2,
+            8.0,
+            4.0,
+            -7.0,
+            0.1,
+            6.0,
+            -2.0,
+            10.0,
+            3.0,
+            -5.0,
+            0.3,
+            7.0,
+            -4.0,
+            0.0,
+            9.0,
+            2.0,
+            -6.0,
+            11.0,
+            4.5,
+            0.5,
+            -3.5,
+            6.5,
+            -8.0,
+        ]
         events = _generate_events(count=25, outcomes=outcomes, returns=returns)
         config = _make_replay_config(decision_threshold=0.6)
 
@@ -577,7 +660,6 @@ class TestSingleEventReplay:
         assert len(historical) == 0
 
 
-
 # ---------------------------------------------------------------------------
 # Tests: Regime Breakdown
 # ---------------------------------------------------------------------------
@@ -611,9 +693,7 @@ class TestRegimeBreakdown:
             RegimeClassification(regime=MarketRegime.BEAR, confidence=0.7, evidence=["down"]),
         ]
         engine._regime_engine.classify = MagicMock(
-            side_effect=lambda **kwargs: regimes[
-                engine._regime_engine.classify.call_count % 2
-            ]
+            side_effect=lambda **kwargs: regimes[engine._regime_engine.classify.call_count % 2]
         )
         # Reset to use a simple counter approach
         call_count = {"n": 0}
@@ -697,7 +777,6 @@ class TestBaselineComparison:
 
         assert comparison["hermes"]["win_rate"] == result.accuracy_metrics["win_rate"]
         assert comparison["hermes"]["avg_return"] == result.accuracy_metrics["avg_return"]
-
 
 
 # ---------------------------------------------------------------------------
@@ -804,7 +883,6 @@ class TestMakeDecisionLogic:
 
         # confidence == threshold, not > threshold => WAIT
         assert recommendation == "WAIT"
-
 
 
 # ---------------------------------------------------------------------------
@@ -946,7 +1024,6 @@ class TestFilterEvents:
         filtered = engine._filter_events(events, config)
 
         assert len(filtered) == 2  # idx 0 and 3
-
 
 
 # ---------------------------------------------------------------------------
@@ -1122,11 +1199,11 @@ class TestComputeReplayMetrics:
         metrics = engine.compute_replay_metrics(decisions)
 
         import statistics
+
         expected_mean = statistics.mean([10.0, 6.0, 8.0])
         expected_std = statistics.stdev([10.0, 6.0, 8.0])
         expected_sharpe = expected_mean / expected_std
         assert metrics["sharpe_proxy"] == pytest.approx(expected_sharpe)
-
 
 
 # ---------------------------------------------------------------------------
@@ -1144,9 +1221,19 @@ class TestNoLLMCalls:
         tree = ast.parse(source)
 
         forbidden_modules = {
-            "openai", "anthropic", "langchain", "transformers",
-            "torch", "tensorflow", "keras", "huggingface",
-            "llm", "gpt", "chatgpt", "claude", "gemini",
+            "openai",
+            "anthropic",
+            "langchain",
+            "transformers",
+            "torch",
+            "tensorflow",
+            "keras",
+            "huggingface",
+            "llm",
+            "gpt",
+            "chatgpt",
+            "claude",
+            "gemini",
         }
 
         for node in ast.walk(tree):
@@ -1154,15 +1241,13 @@ class TestNoLLMCalls:
                 for alias in node.names:
                     module_name = alias.name.lower()
                     assert not any(
-                        forbidden in module_name
-                        for forbidden in forbidden_modules
+                        forbidden in module_name for forbidden in forbidden_modules
                     ), f"Forbidden import found: {alias.name}"
             elif isinstance(node, ast.ImportFrom):
                 if node.module:
                     module_name = node.module.lower()
                     assert not any(
-                        forbidden in module_name
-                        for forbidden in forbidden_modules
+                        forbidden in module_name for forbidden in forbidden_modules
                     ), f"Forbidden import found: {node.module}"
 
     def test_no_llm_string_references_in_replay(self) -> None:
@@ -1172,14 +1257,19 @@ class TestNoLLMCalls:
 
         # These strings should not appear in the source
         forbidden_strings = [
-            "openai", "anthropic", "claude", "gemini",
-            "gpt-4", "gpt-3", "chatgpt",
+            "openai",
+            "anthropic",
+            "claude",
+            "gemini",
+            "gpt-4",
+            "gpt-3",
+            "chatgpt",
         ]
 
         for forbidden in forbidden_strings:
-            assert forbidden not in source, (
-                f"Forbidden string reference found in replay.py: {forbidden}"
-            )
+            assert (
+                forbidden not in source
+            ), f"Forbidden string reference found in replay.py: {forbidden}"
 
     def test_no_async_api_calls_to_llm_providers(self) -> None:
         """AST scan for function calls that might be LLM API calls."""
@@ -1188,8 +1278,12 @@ class TestNoLLMCalls:
         tree = ast.parse(source)
 
         forbidden_call_patterns = {
-            "chat", "completion", "generate", "invoke",
-            "create_message", "messages_create",
+            "chat",
+            "completion",
+            "generate",
+            "invoke",
+            "create_message",
+            "messages_create",
         }
 
         for node in ast.walk(tree):
@@ -1202,13 +1296,8 @@ class TestNoLLMCalls:
                         # Only flag if the object looks like an API client
                         if isinstance(node.func.value, ast.Name):
                             obj_name = node.func.value.id.lower()
-                            if any(
-                                p in obj_name
-                                for p in ["client", "openai", "anthropic"]
-                            ):
-                                pytest.fail(
-                                    f"Possible LLM API call: {obj_name}.{attr_name}"
-                                )
+                            if any(p in obj_name for p in ["client", "openai", "anthropic"]):
+                                pytest.fail(f"Possible LLM API call: {obj_name}.{attr_name}")
 
 
 # ---------------------------------------------------------------------------
@@ -1223,10 +1312,18 @@ class TestEventTypeBreakdown:
         """Should produce separate metrics per event type."""
         engine = _build_replay_engine(pump_pct=80.0, dump_pct=5.0, confidence=0.75)
         events = [
-            _make_historical_event(idx=0, event_type=EventCategory.LISTING, return_pct=5.0, outcome="pump"),
-            _make_historical_event(idx=1, event_type=EventCategory.LISTING, return_pct=3.0, outcome="pump"),
-            _make_historical_event(idx=2, event_type=EventCategory.AIRDROP, return_pct=-2.0, outcome="dump"),
-            _make_historical_event(idx=3, event_type=EventCategory.AIRDROP, return_pct=-4.0, outcome="dump"),
+            _make_historical_event(
+                idx=0, event_type=EventCategory.LISTING, return_pct=5.0, outcome="pump"
+            ),
+            _make_historical_event(
+                idx=1, event_type=EventCategory.LISTING, return_pct=3.0, outcome="pump"
+            ),
+            _make_historical_event(
+                idx=2, event_type=EventCategory.AIRDROP, return_pct=-2.0, outcome="dump"
+            ),
+            _make_historical_event(
+                idx=3, event_type=EventCategory.AIRDROP, return_pct=-4.0, outcome="dump"
+            ),
         ]
         config = _make_replay_config(decision_threshold=0.6)
 

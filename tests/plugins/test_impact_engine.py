@@ -268,9 +268,7 @@ class TestAllSameValues:
     def test_all_zero_returns(self) -> None:
         """All zero returns: win_rate is 0% (zero is not positive)."""
         engine = EventImpactEngine()
-        outcomes = [
-            _make_outcome(return_24h=0.0) for _ in range(5)
-        ]
+        outcomes = [_make_outcome(return_24h=0.0) for _ in range(5)]
 
         profiles = engine.compute_profiles(outcomes)
 

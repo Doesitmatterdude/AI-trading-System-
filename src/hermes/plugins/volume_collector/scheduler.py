@@ -11,7 +11,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from .collector import VolumeCollector
 from .models import VolumeAnomaly, VolumeDataPoint
@@ -26,9 +27,7 @@ class VolumeRateLimiter:
     time window to avoid exchange API bans.
     """
 
-    def __init__(
-        self, max_calls: int = 5, period_seconds: float = 60.0
-    ) -> None:
+    def __init__(self, max_calls: int = 5, period_seconds: float = 60.0) -> None:
         """Initialize the rate limiter.
 
         Args:
@@ -44,10 +43,7 @@ class VolumeRateLimiter:
         while True:
             now = time.monotonic()
             # Remove expired entries
-            self._calls = [
-                t for t in self._calls
-                if now - t < self._period_seconds
-            ]
+            self._calls = [t for t in self._calls if now - t < self._period_seconds]
             if len(self._calls) < self._max_calls:
                 self._calls.append(now)
                 return
@@ -91,9 +87,7 @@ class VolumeScheduler:
         """
         self._collector = collector or VolumeCollector()
         self._interval_seconds = interval_seconds
-        self._rate_limiter = VolumeRateLimiter(
-            rate_limit_calls, rate_limit_period
-        )
+        self._rate_limiter = VolumeRateLimiter(rate_limit_calls, rate_limit_period)
         self._tracked_pairs: list[tuple[str, str]] = tracked_pairs or []
         self._running = False
         self._task: asyncio.Task[None] | None = None
@@ -199,9 +193,7 @@ class VolumeScheduler:
         for exchange_id, pair in self._tracked_pairs:
             await self._rate_limiter.acquire()
             try:
-                data_point, anomaly = await self._collector.collect_and_analyze(
-                    exchange_id, pair
-                )
+                data_point, anomaly = await self._collector.collect_and_analyze(exchange_id, pair)
                 results.append((data_point, anomaly))
 
                 # Fire callbacks
@@ -237,9 +229,7 @@ class VolumeScheduler:
             except asyncio.CancelledError:
                 break
 
-    async def _fire_data_point_callbacks(
-        self, data_point: VolumeDataPoint
-    ) -> None:
+    async def _fire_data_point_callbacks(self, data_point: VolumeDataPoint) -> None:
         """Fire registered callbacks for a data point event."""
         for callback in self._on_data_point_callbacks:
             try:

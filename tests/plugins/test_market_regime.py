@@ -16,8 +16,6 @@ import asyncio
 from datetime import UTC, datetime
 from decimal import Decimal
 
-import pytest
-
 from hermes.plugins.research_engine.models import (
     EventCategory,
     MarketContext,

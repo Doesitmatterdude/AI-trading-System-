@@ -9,8 +9,6 @@ from __future__ import annotations
 import pytest
 
 try:
-    import structlog
-
     from hermes.core.logging import configure_logging, get_logger
 
     HAS_DEPS = True

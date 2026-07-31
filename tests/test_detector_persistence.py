@@ -9,8 +9,6 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import UTC, datetime
-from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -109,7 +107,7 @@ class TestDetectorPersistence:
         for exchange in ["binance", "kucoin", "bybit"]:
             snapshot = ExchangeMarketSnapshot(
                 exchange=exchange,
-                markets={f"BTC/USDT": {"symbol": "BTC/USDT", "base": "BTC", "quote": "USDT"}},
+                markets={"BTC/USDT": {"symbol": "BTC/USDT", "base": "BTC", "quote": "USDT"}},
                 fetched_at=datetime(2024, 1, 1, tzinfo=UTC),
             )
             detector.set_previous_snapshot(exchange, snapshot)

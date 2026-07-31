@@ -228,9 +228,7 @@ class RegimeComparisonExperiment(ResearchExperiment):
             result = await self.search_engine.search_by_market_condition(regime)
 
             # Filter to specific event type
-            filtered_events = [
-                e for e in result.events if e.event_type == self.event_type
-            ]
+            filtered_events = [e for e in result.events if e.event_type == self.event_type]
 
             data = self._events_to_outcome_data(filtered_events)
 
@@ -253,10 +251,7 @@ class RegimeComparisonExperiment(ResearchExperiment):
 
         conclusion = (
             f"Event type '{self.event_type}' performance by regime: "
-            + ", ".join(
-                f"{r}: win_rate={regime_results[r]['win_rate']:.2%}"
-                for r in regimes
-            )
+            + ", ".join(f"{r}: win_rate={regime_results[r]['win_rate']:.2%}" for r in regimes)
             + f". Best performing regime: {best_regime}"
         )
 

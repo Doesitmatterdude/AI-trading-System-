@@ -16,7 +16,7 @@ This is a NO LLM zone - purely deterministic Python.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
@@ -203,7 +203,7 @@ class SimilarityEngine:
         # Compute average return from outcomes that have numeric values
         # For simplicity, assign: pump = +10%, dump = -10%, neutral = 0%
         returns_map = {"pump": 10.0, "dump": -10.0, "neutral": 0.0}
-        total_return = sum(returns_map.get(e.outcome, 0.0) for e in with_outcomes)
+        total_return = sum((returns_map.get(e.outcome or "", 0.0) for e in with_outcomes), 0.0)
         average_return = total_return / total if total > 0 else 0.0
 
         distribution = ProbabilityDistribution(

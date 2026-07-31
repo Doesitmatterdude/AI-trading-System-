@@ -100,13 +100,13 @@ class ResearchPersistence:
                     await session.rollback()
                     # Query for the existing record to return its actual ID
                     existing = await session.execute(
-                        select(HistoricalResearchEvent).where(
-                            HistoricalResearchEvent.token_symbol
-                            == event.token_symbol,
-                            HistoricalResearchEvent.event_type
-                            == str(event.event_type),
+                        select(HistoricalResearchEvent)
+                        .where(
+                            HistoricalResearchEvent.token_symbol == event.token_symbol,
+                            HistoricalResearchEvent.event_type == str(event.event_type),
                             HistoricalResearchEvent.title == event.title,
-                        ).limit(1)
+                        )
+                        .limit(1)
                     )
                     existing_record = existing.scalar_one_or_none()
                     if existing_record is not None:
@@ -126,9 +126,7 @@ class ResearchPersistence:
                     return record_id
 
                 if market_context is not None:
-                    await self._persist_market_context(
-                        session, market_context
-                    )
+                    await self._persist_market_context(session, market_context)
 
             logger.info(
                 "Persisted research event: %s (%s)",
@@ -151,9 +149,7 @@ class ResearchPersistence:
 
         return record_id
 
-    async def persist_listing(
-        self, listing_data: dict[str, Any]
-    ) -> str:
+    async def persist_listing(self, listing_data: dict[str, Any]) -> str:
         """Persist a listing record to the database.
 
         Args:
@@ -175,9 +171,7 @@ class ResearchPersistence:
                     trading_start=listing_data.get("trading_start"),
                     market_cap=listing_data.get("market_cap"),
                     source=listing_data.get("source"),
-                    confidence=listing_data.get(
-                        "confidence", Decimal("0.5")
-                    ),
+                    confidence=listing_data.get("confidence", Decimal("0.5")),
                     validation_status="pending",
                 )
                 session.add(record)
@@ -195,16 +189,12 @@ class ResearchPersistence:
 
             logger.info("Persisted research listing: %s", record_id)
         except Exception as e:
-            logger.error(
-                "Failed to persist listing: %s", str(e)
-            )
+            logger.error("Failed to persist listing: %s", str(e))
             raise
 
         return record_id
 
-    async def persist_market_snapshot(
-        self, snapshot: MarketContext
-    ) -> str:
+    async def persist_market_snapshot(self, snapshot: MarketContext) -> str:
         """Persist a market snapshot to the database.
 
         Args:
@@ -242,9 +232,7 @@ class ResearchPersistence:
 
             logger.info("Persisted market snapshot: %s", record_id)
         except Exception as e:
-            logger.error(
-                "Failed to persist market snapshot: %s", str(e)
-            )
+            logger.error("Failed to persist market snapshot: %s", str(e))
             raise
 
         return record_id
@@ -264,18 +252,13 @@ class ResearchPersistence:
             async with get_session(self._session_factory) as session:
                 result = await session.execute(
                     select(HistoricalResearchEvent).where(
-                        HistoricalResearchEvent.id
-                        == uuid_mod.UUID(event_id)
+                        HistoricalResearchEvent.id == uuid_mod.UUID(event_id)
                     )
                 )
                 record = result.scalar_one_or_none()
 
                 if record is not None:
-                    status = (
-                        "validated"
-                        if validation_result.is_valid
-                        else "rejected"
-                    )
+                    status = "validated" if validation_result.is_valid else "rejected"
                     record.validation_status = status
                     record.confidence = validation_result.confidence
                 else:
@@ -291,9 +274,7 @@ class ResearchPersistence:
             )
             raise
 
-    async def get_or_create_event(
-        self, dedup_key: str
-    ) -> tuple[str, bool]:
+    async def get_or_create_event(self, dedup_key: str) -> tuple[str, bool]:
         """Get an existing event by dedup key or create a placeholder.
 
         Uses the title field as the dedup key for lookup.
@@ -307,9 +288,9 @@ class ResearchPersistence:
         try:
             async with get_session(self._session_factory) as session:
                 result = await session.execute(
-                    select(HistoricalResearchEvent).where(
-                        HistoricalResearchEvent.title == dedup_key
-                    ).limit(1)
+                    select(HistoricalResearchEvent)
+                    .where(HistoricalResearchEvent.title == dedup_key)
+                    .limit(1)
                 )
                 existing = result.scalar_one_or_none()
 
@@ -335,9 +316,9 @@ class ResearchPersistence:
                     await session.rollback()
                     # Re-query in case of race condition
                     result = await session.execute(
-                        select(HistoricalResearchEvent).where(
-                            HistoricalResearchEvent.title == dedup_key
-                        ).limit(1)
+                        select(HistoricalResearchEvent)
+                        .where(HistoricalResearchEvent.title == dedup_key)
+                        .limit(1)
                     )
                     existing = result.scalar_one_or_none()
                     if existing is not None:

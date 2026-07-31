@@ -171,7 +171,8 @@ class TestEventPipelineListing:
 
             # Find the Event object
             event_obj = next(
-                obj for obj in added_objects
+                obj
+                for obj in added_objects
                 if hasattr(obj, "event_type") and obj.event_type == "new_listing"
             )
             assert "SOL/USDT" in event_obj.title
@@ -284,10 +285,7 @@ class TestEventPipelineDelisting:
                 await pipeline.process_delisting(delisting)
 
             # Find Event in added objects
-            event_obj = next(
-                obj for obj in added_objects
-                if hasattr(obj, "event_type")
-            )
+            event_obj = next(obj for obj in added_objects if hasattr(obj, "event_type"))
             assert event_obj.event_type == "delisting"
             assert "LUNA/USDT" in event_obj.title
             assert "okx" in event_obj.title
@@ -344,10 +342,7 @@ class TestEventPipelineChange:
                 await pipeline.process_change(change)
 
             assert len(added_objects) >= 1
-            event_obj = next(
-                obj for obj in added_objects
-                if hasattr(obj, "event_type")
-            )
+            event_obj = next(obj for obj in added_objects if hasattr(obj, "event_type"))
             assert event_obj.event_type == "trading_pair_change"
             assert "BTC/USDT" in event_obj.title
             assert "margin" in event_obj.title
@@ -394,10 +389,7 @@ class TestEventPipelineChange:
                 pipeline = EventPipeline(session_factory=None)
                 await pipeline.process_change(change)
 
-            event_obj = next(
-                obj for obj in added_objects
-                if hasattr(obj, "event_type")
-            )
+            event_obj = next(obj for obj in added_objects if hasattr(obj, "event_type"))
             assert event_obj.raw_data is not None
             assert event_obj.raw_data["change_type"] == "status"
             assert event_obj.raw_data["old_value"] == "active"
@@ -553,9 +545,7 @@ class TestEventPipelineErrorHandling:
             )
 
             mock_session_ctx = AsyncMock()
-            mock_session_ctx.__aenter__ = AsyncMock(
-                side_effect=RuntimeError("DB timeout")
-            )
+            mock_session_ctx.__aenter__ = AsyncMock(side_effect=RuntimeError("DB timeout"))
             mock_session_ctx.__aexit__ = AsyncMock(return_value=False)
 
             with patch(
@@ -580,9 +570,7 @@ class TestEventPipelineErrorHandling:
             )
 
             mock_session_ctx = AsyncMock()
-            mock_session_ctx.__aenter__ = AsyncMock(
-                side_effect=RuntimeError("Network error")
-            )
+            mock_session_ctx.__aenter__ = AsyncMock(side_effect=RuntimeError("Network error"))
             mock_session_ctx.__aexit__ = AsyncMock(return_value=False)
 
             with patch(

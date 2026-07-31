@@ -415,7 +415,7 @@ class TestFalsePositiveRate:
         """Test FPR with mixed results."""
         registry = MetricsRegistry()
         data = [
-            {"predicted": True, "actual": False},   # FP
+            {"predicted": True, "actual": False},  # FP
             {"predicted": False, "actual": False},  # TN
         ]
         result = registry.compute_metric("false_positive_rate", data)
@@ -456,7 +456,7 @@ class TestFalseNegativeRate:
         """Test FNR with mixed results."""
         registry = MetricsRegistry()
         data = [
-            {"predicted": True, "actual": True},   # TP
+            {"predicted": True, "actual": True},  # TP
             {"predicted": False, "actual": True},  # FN
         ]
         result = registry.compute_metric("false_negative_rate", data)

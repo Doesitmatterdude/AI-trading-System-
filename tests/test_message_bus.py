@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 from hermes.core.bus import InMemoryBus, MessageBus, RedisStreamsBus
 
@@ -338,6 +338,7 @@ class TestRedisStreamsBus:
             call_args = mock_redis.xadd.call_args
             assert call_args[0][0] == "events"
             import json
+
             payload = json.loads(call_args[0][1]["data"])
             assert payload["token"] == "ETH"
             assert payload["action"] == "listed"

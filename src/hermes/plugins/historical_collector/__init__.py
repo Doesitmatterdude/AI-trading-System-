@@ -99,9 +99,7 @@ class HistoricalCollectorPlugin(HermesPlugin):
 
         intervals = parse_intervals(self._intervals_str)
         self._collector = PriceCollector(intervals=intervals)
-        self._persistence = CollectionPersistence(
-            session_factory=self._session_factory
-        )
+        self._persistence = CollectionPersistence(session_factory=self._session_factory)
         self._scheduler = CollectionScheduler(
             collector=self._collector,
             rate_limit_calls=self._rate_limit_calls,
@@ -110,8 +108,7 @@ class HistoricalCollectorPlugin(HermesPlugin):
         )
         self._initialized = True
         logger.info(
-            "HistoricalCollectorPlugin initialized "
-            "(intervals=%s, rate_limit=%d/%ds)",
+            "HistoricalCollectorPlugin initialized " "(intervals=%s, rate_limit=%d/%ds)",
             self._intervals_str,
             self._rate_limit_calls,
             int(self._rate_limit_period),
@@ -150,9 +147,7 @@ class HistoricalCollectorPlugin(HermesPlugin):
             listing: The detected listing event from the exchange monitor.
         """
         if self._collector is None or self._scheduler is None:
-            logger.warning(
-                "Received listing event but plugin not initialized"
-            )
+            logger.warning("Received listing event but plugin not initialized")
             return
 
         task = self._collector.create_collection_task(listing)

@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any
 
 from hermes.plugins.research_engine.models import ResearchEvent, ValidationResult
 
@@ -100,9 +99,7 @@ class DataValidator:
             discrepancies=[],
         )
 
-    def _calculate_multi_source_confidence(
-        self, sources: list[str]
-    ) -> Decimal:
+    def _calculate_multi_source_confidence(self, sources: list[str]) -> Decimal:
         """Calculate confidence when multiple sources agree.
 
         Weighted average of source reliability scores, scaled to
@@ -152,12 +149,8 @@ class DataValidator:
             ValidationResult with reduced confidence.
         """
         agreeing = existing_sources + [event.source]
-        agreeing_weight = sum(
-            self.source_reliability.get(s, 0.5) for s in agreeing
-        )
-        conflicting_weight = sum(
-            self.source_reliability.get(s, 0.5) for s in conflicting_sources
-        )
+        agreeing_weight = sum(self.source_reliability.get(s, 0.5) for s in agreeing)
+        conflicting_weight = sum(self.source_reliability.get(s, 0.5) for s in conflicting_sources)
 
         total_weight = agreeing_weight + conflicting_weight
         if total_weight == 0:
@@ -166,10 +159,7 @@ class DataValidator:
             ratio = agreeing_weight / total_weight
             confidence = Decimal(str(round(ratio, 4)))
 
-        discrepancies = [
-            f"Source '{s}' reports conflicting data"
-            for s in conflicting_sources
-        ]
+        discrepancies = [f"Source '{s}' reports conflicting data" for s in conflicting_sources]
 
         return ValidationResult(
             is_valid=confidence >= Decimal("0.5"),
@@ -203,11 +193,7 @@ class DataValidator:
                 event.token_symbol == existing.token_symbol
                 and event.event_type == existing.event_type
             ):
-                if (
-                    event.title
-                    and existing.title
-                    and event.title != existing.title
-                ):
+                if event.title and existing.title and event.title != existing.title:
                     conflicts.append("title")
                 if (
                     event.event_date
@@ -225,10 +211,10 @@ class DataValidator:
         # Remove duplicates while preserving order
         seen: set[str] = set()
         unique_conflicts: list[str] = []
-        for field in conflicts:
-            if field not in seen:
-                seen.add(field)
-                unique_conflicts.append(field)
+        for conflict in conflicts:
+            if conflict not in seen:
+                seen.add(conflict)
+                unique_conflicts.append(conflict)
 
         return unique_conflicts
 

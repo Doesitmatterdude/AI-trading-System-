@@ -86,18 +86,10 @@ class EventPersistencePlugin(HermesPlugin):
 
         # Register callbacks on the exchange monitor
         if self._exchange_monitor is not None:
-            self._exchange_monitor.register_listing_callback(
-                self._on_listing
-            )
-            self._exchange_monitor.register_delisting_callback(
-                self._on_delisting
-            )
-            self._exchange_monitor.register_change_callback(
-                self._on_change
-            )
-            logger.info(
-                "Registered persistence callbacks on exchange monitor"
-            )
+            self._exchange_monitor.register_listing_callback(self._on_listing)
+            self._exchange_monitor.register_delisting_callback(self._on_delisting)
+            self._exchange_monitor.register_change_callback(self._on_change)
+            logger.info("Registered persistence callbacks on exchange monitor")
 
         self._initialized = True
         logger.info("EventPersistencePlugin initialized")

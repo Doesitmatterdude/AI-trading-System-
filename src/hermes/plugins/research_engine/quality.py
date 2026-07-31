@@ -29,9 +29,7 @@ class QualityChecker:
     - Invalid symbols (must match uppercase alphanumeric pattern)
     """
 
-    def check_duplicate(
-        self, record_key: str, existing_keys: set[str]
-    ) -> bool:
+    def check_duplicate(self, record_key: str, existing_keys: set[str]) -> bool:
         """Check if a record is a duplicate based on its composite key.
 
         Args:
@@ -62,9 +60,7 @@ class QualityChecker:
                 missing.append(field_name)
         return missing
 
-    def check_price_outlier(
-        self, price: float, historical_prices: list[float]
-    ) -> bool:
+    def check_price_outlier(self, price: float, historical_prices: list[float]) -> bool:
         """Check if a price is an outlier (>5 std devs from mean).
 
         Args:
@@ -78,9 +74,7 @@ class QualityChecker:
             return False
 
         mean = sum(historical_prices) / len(historical_prices)
-        variance = sum(
-            (p - mean) ** 2 for p in historical_prices
-        ) / len(historical_prices)
+        variance = sum((p - mean) ** 2 for p in historical_prices) / len(historical_prices)
         std_dev = math.sqrt(variance)
 
         if std_dev == 0:
@@ -89,9 +83,7 @@ class QualityChecker:
         z_score = abs(price - mean) / std_dev
         return z_score > 5.0
 
-    def check_volume_outlier(
-        self, volume: float, historical_volumes: list[float]
-    ) -> bool:
+    def check_volume_outlier(self, volume: float, historical_volumes: list[float]) -> bool:
         """Check if a volume is an outlier (>5 std devs from mean).
 
         Args:
@@ -105,9 +97,7 @@ class QualityChecker:
             return False
 
         mean = sum(historical_volumes) / len(historical_volumes)
-        variance = sum(
-            (v - mean) ** 2 for v in historical_volumes
-        ) / len(historical_volumes)
+        variance = sum((v - mean) ** 2 for v in historical_volumes) / len(historical_volumes)
         std_dev = math.sqrt(variance)
 
         if std_dev == 0:
@@ -116,9 +106,7 @@ class QualityChecker:
         z_score = abs(volume - mean) / std_dev
         return z_score > 5.0
 
-    def check_corrupted_record(
-        self, record: dict[str, Any]
-    ) -> list[str]:
+    def check_corrupted_record(self, record: dict[str, Any]) -> list[str]:
         """Check for corrupted values in a record.
 
         Detects:

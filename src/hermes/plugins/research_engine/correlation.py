@@ -167,9 +167,7 @@ class CorrelationEngine:
         # Compute baseline: all events with same event_type (if specified)
         event_type = factors.get("event_type")
         if event_type is not None:
-            baseline_events = [
-                e for e in events if e.event_type == event_type
-            ]
+            baseline_events = [e for e in events if e.event_type == event_type]
         else:
             baseline_events = events
 
@@ -214,14 +212,11 @@ class CorrelationEngine:
         # well-sampled effect gets reported as insignificant purely because the
         # baseline is dispersed. The standard error of the mean
         # (std_dev / sqrt(n)) is the correct denominator.
-        standard_error = (
-            baseline_std_dev / math.sqrt(sample_size) if sample_size > 0 else 0.0
-        )
+        standard_error = baseline_std_dev / math.sqrt(sample_size) if sample_size > 0 else 0.0
         statistical_significance = (
             sample_size >= self._min_sample_size
             and standard_error > 0.0
-            and abs(avg_return - baseline_avg_return)
-            > SIGNIFICANCE_SIGMA * standard_error
+            and abs(avg_return - baseline_avg_return) > SIGNIFICANCE_SIGMA * standard_error
         )
 
         # Confidence from sample size (log2 scaling pattern)
@@ -286,9 +281,7 @@ class CorrelationEngine:
             return []
 
         iteration_cap = (
-            max_iterations
-            if max_iterations is not None
-            else self.DEFAULT_MAX_ITERATIONS
+            max_iterations if max_iterations is not None else self.DEFAULT_MAX_ITERATIONS
         )
 
         # Collect unique values for each factor, pre-filtered to values
@@ -300,9 +293,7 @@ class CorrelationEngine:
         iterations = 0
 
         # Get factor names that have at least one value after filtering
-        available_factors = [
-            name for name, values in factor_values.items() if values
-        ]
+        available_factors = [name for name, values in factor_values.items() if values]
 
         # Generate combinations of factor names (2 to max_factors)
         for n_factors in range(2, min(max_factors + 1, len(available_factors) + 1)):
@@ -313,8 +304,7 @@ class CorrelationEngine:
                     break
                 # Generate all value combinations for this set of factors
                 value_lists = [
-                    [(name, val) for val in factor_values[name]]
-                    for name in factor_combo
+                    [(name, val) for val in factor_values[name]] for name in factor_combo
                 ]
 
                 for value_combo in itertools.product(*value_lists):
@@ -393,9 +383,7 @@ class CorrelationEngine:
         # Compute each factor's correlation with returns
         factor_return_correlations: dict[str, float] = {}
         for factor_name, encoding in factor_encodings.items():
-            factor_return_correlations[factor_name] = (
-                self._pearson_correlation(encoding, returns)
-            )
+            factor_return_correlations[factor_name] = self._pearson_correlation(encoding, returns)
 
         # Report pairwise: for each pair, average the two factor-to-return correlations
         results: list[CorrelationMatrix] = []
@@ -408,8 +396,7 @@ class CorrelationEngine:
 
                 # Average of each factor's correlation with returns
                 coeff = (
-                    factor_return_correlations[name_a]
-                    + factor_return_correlations[name_b]
+                    factor_return_correlations[name_a] + factor_return_correlations[name_b]
                 ) / 2.0
 
                 results.append(
@@ -510,9 +497,7 @@ class CorrelationEngine:
         Returns:
             Dict mapping factor_name to list of unique values found.
         """
-        factor_values: dict[str, set[str]] = {
-            name: set() for name in self.FACTOR_NAMES
-        }
+        factor_values: dict[str, set[str]] = {name: set() for name in self.FACTOR_NAMES}
 
         for event in events:
             for name in self.FACTOR_NAMES:
@@ -520,9 +505,7 @@ class CorrelationEngine:
                 if value is not None:
                     factor_values[name].add(value)
 
-        return {
-            name: sorted(values) for name, values in factor_values.items()
-        }
+        return {name: sorted(values) for name, values in factor_values.items()}
 
     def _collect_factor_values_filtered(
         self,
@@ -542,9 +525,7 @@ class CorrelationEngine:
             minimum count threshold.
         """
         # Count occurrences of each factor value
-        factor_counts: dict[str, dict[str, int]] = {
-            name: {} for name in self.FACTOR_NAMES
-        }
+        factor_counts: dict[str, dict[str, int]] = {name: {} for name in self.FACTOR_NAMES}
 
         for event in events:
             for name in self.FACTOR_NAMES:
@@ -556,11 +537,7 @@ class CorrelationEngine:
 
         # Filter to values meeting min_sample_size
         return {
-            name: sorted(
-                val
-                for val, count in counts.items()
-                if count >= self._min_sample_size
-            )
+            name: sorted(val for val, count in counts.items() if count >= self._min_sample_size)
             for name, counts in factor_counts.items()
         }
 

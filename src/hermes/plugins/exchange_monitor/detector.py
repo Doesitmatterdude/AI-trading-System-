@@ -51,9 +51,7 @@ class ListingDetector:
         """Access the stored previous snapshots."""
         return self._previous_snapshots
 
-    def set_previous_snapshot(
-        self, exchange_id: str, snapshot: ExchangeMarketSnapshot
-    ) -> None:
+    def set_previous_snapshot(self, exchange_id: str, snapshot: ExchangeMarketSnapshot) -> None:
         """Store a snapshot for future comparison.
 
         Args:
@@ -149,9 +147,7 @@ class ListingDetector:
         new_listings: list[DetectedListing] = []
         for symbol in sorted(new_symbols):
             market_data = current_markets[symbol]
-            listing = self._create_listing_from_market(
-                exchange_id, symbol, market_data, now
-            )
+            listing = self._create_listing_from_market(exchange_id, symbol, market_data, now)
             if listing is not None:
                 new_listings.append(listing)
 
@@ -160,9 +156,7 @@ class ListingDetector:
         delistings: list[DetectedDelisting] = []
         for symbol in sorted(removed_symbols):
             market_data = previous_markets[symbol]
-            delisting = self._create_delisting_from_market(
-                exchange_id, symbol, market_data, now
-            )
+            delisting = self._create_delisting_from_market(exchange_id, symbol, market_data, now)
             if delisting is not None:
                 delistings.append(delisting)
 
@@ -176,23 +170,15 @@ class ListingDetector:
             changes.extend(pair_changes)
 
         if new_listings:
-            logger.info(
-                "Detected %d new listing(s) on %s", len(new_listings), exchange_id
-            )
+            logger.info("Detected %d new listing(s) on %s", len(new_listings), exchange_id)
         if delistings:
-            logger.info(
-                "Detected %d delisting(s) on %s", len(delistings), exchange_id
-            )
+            logger.info("Detected %d delisting(s) on %s", len(delistings), exchange_id)
         if changes:
-            logger.info(
-                "Detected %d trading pair change(s) on %s", len(changes), exchange_id
-            )
+            logger.info("Detected %d trading pair change(s) on %s", len(changes), exchange_id)
 
         return new_listings, delistings, changes
 
-    async def fetch_exchange_snapshot(
-        self, exchange_id: str
-    ) -> ExchangeMarketSnapshot:
+    async def fetch_exchange_snapshot(self, exchange_id: str) -> ExchangeMarketSnapshot:
         """Fetch current markets from an exchange via CCXT.
 
         Args:
@@ -215,9 +201,7 @@ class ListingDetector:
                 markets=markets,
                 fetched_at=datetime.now(UTC),
             )
-            logger.debug(
-                "Fetched %d markets from %s", snapshot.market_count, exchange_id
-            )
+            logger.debug("Fetched %d markets from %s", snapshot.market_count, exchange_id)
             return snapshot
         finally:
             await close_exchange_instance(exchange)
@@ -297,16 +281,12 @@ class ListingDetector:
                 result = await self.detect_changes_for_exchange(exchange_id)
                 results[exchange_id] = result
             except Exception as e:
-                logger.error(
-                    "Failed to detect changes for %s: %s", exchange_id, str(e)
-                )
+                logger.error("Failed to detect changes for %s: %s", exchange_id, str(e))
                 results[exchange_id] = ([], [], [])
 
         return results
 
-    def _parse_raw_markets(
-        self, raw_markets: list[dict[str, Any]]
-    ) -> dict[str, dict[str, Any]]:
+    def _parse_raw_markets(self, raw_markets: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         """Parse CCXT raw market list into a symbol-keyed dict.
 
         Args:

@@ -537,11 +537,17 @@ class ScenarioEngine:
                 if not (lower_bound <= event_age <= upper_bound):
                     continue
 
-            # Custom filters: match against feature_vector attributes
+            # Custom filters: resolve each key against the feature vector
+            # first, then fall back to the event's raw_data payload. Categorical
+            # attributes such as investor_type only ever live in raw_data, so
+            # looking at the feature vector alone rejected every event.
             if scenario.custom_filters:
                 skip = False
                 for key, value in scenario.custom_filters.items():
                     attr_val = getattr(event.feature_vector, key, None)
+                    if attr_val is None:
+                        raw_data = event.event.raw_data or {}
+                        attr_val = raw_data.get(key)
                     if attr_val is None:
                         skip = True
                         break
@@ -755,16 +761,14 @@ def create_burn_scenario(
 
     name = " ".join(parts)
 
-    custom_filters: dict[str, str] = {}
-    if burn_pct is not None:
-        custom_filters["burn_pct"] = str(burn_pct)
-
+    # burn_pct is a magnitude, not a categorical feature: no feature vector or
+    # data source carries that key, so filtering on it could only ever discard
+    # every candidate event. It stays in the scenario name for readability.
     return ScenarioDefinition(
         scenario_id=str(uuid.uuid4()),
         name=name,
         event_type=EventCategory.TOKEN_BURN,
         market_regime=regime,
-        custom_filters=custom_filters,
     )
 
 

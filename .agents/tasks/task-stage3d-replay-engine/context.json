@@ -1,0 +1,43 @@
+{
+  "project_type": "Python async platform - Hermes Crypto Intelligence",
+  "language": "Python 3.12",
+  "build_system": "setuptools with pyproject.toml, no brazil",
+  "test_framework": "pytest with pytest-asyncio, asyncio_mode=auto, tests in tests/plugins/",
+  "build_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+  "test_command": "python3 -m pytest tests/plugins/test_replay_engine.py -v",
+  "verification_instructions": "1. Run AST validation on src/. 2. Run pytest on the new test file. 3. Run ruff check on src/ and tests/. 4. Run mypy on src/.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "pip install -e '.[dev]' (if network permits), otherwise use AST validation",
+  "environment_constraints": "Open internet available but PyPI may be blocked. Use AST validation as fallback. No modification of existing files (architecture freeze).",
+  "contribution_requirements": "Architecture freeze - do NOT modify existing Stage 3A/3B/3C files. All new modules only. NO LLM zone enforced. Use stdlib dataclasses. Use structlog via get_logger(module='replay_engine'). Full type hints required.",
+  "key_patterns": {
+    "logging": "from hermes.core.logging import get_logger; logger = get_logger(module='module_name')",
+    "dataclasses": "stdlib @dataclass with field(default_factory=...) for mutable defaults",
+    "engines": "Class with __init__ and public methods, deterministic, log2 sample size confidence scaling",
+    "tests": "pytest fixtures, _make_* helpers for test data, AST scan for no-LLM verification",
+    "audit": "DecisionRecord captures full pipeline state, final_recommendation in ['BUY', 'WAIT', 'AVOID']",
+    "similarity": "SimilarityEngine.find_similar(target, historical, k, weights, outcomes) -> list[SimilarEvent]",
+    "regime": "MarketRegimeEngine.classify(market_context, btc_price_7d_ago, historical_volatility, previous_regime) -> RegimeClassification",
+    "confidence": "ConfidenceEngine.compute_confidence(data_age_hours, sources, corroborating_sources, historical_accuracy, sample_size) -> ConfidenceAssessment",
+    "impact": "EventImpactEngine.compute_profiles(outcomes) -> list[EventImpactProfile]",
+    "correlation": "CorrelationEngine.compute_correlation(events, factors) -> CorrelationResult",
+    "explainability": "ExplanationBuilder.build_composite_explanation(...) -> Explanation",
+    "audit_trail": "AuditTrail.record_decision(record) -> str"
+  },
+  "relevant_files": [
+    "src/hermes/plugins/research_engine/replay.py (NEW)",
+    "tests/plugins/test_replay_engine.py (NEW)",
+    "docs/adr/ADR-014-replay-engine.md (NEW)",
+    "src/hermes/plugins/research_engine/similarity.py (study pattern)",
+    "src/hermes/plugins/research_engine/regime.py (study pattern)",
+    "src/hermes/plugins/research_engine/confidence.py (study pattern)",
+    "src/hermes/plugins/research_engine/impact.py (study pattern)",
+    "src/hermes/plugins/research_engine/correlation.py (study pattern)",
+    "src/hermes/plugins/research_engine/explainability.py (study pattern)",
+    "src/hermes/plugins/research_engine/audit.py (study pattern)",
+    "src/hermes/plugins/research_engine/models.py (study pattern)",
+    "src/hermes/core/metrics.py (study pattern)",
+    "tests/plugins/test_audit_trail.py (study test pattern)"
+  ],
+  "directory_structure": "src/hermes/plugins/research_engine/ - all research engine modules. tests/plugins/ - all plugin tests. docs/adr/ - architecture decision records."
+}

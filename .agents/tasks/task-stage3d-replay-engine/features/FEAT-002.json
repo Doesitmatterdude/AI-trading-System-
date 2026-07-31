@@ -1,0 +1,39 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Implement comprehensive unit tests for the Replay Engine at tests/plugins/test_replay_engine.py. Tests must cover all scenarios specified in the requirements with at least 20 realistic historical events.",
+  "status": "completed",
+  "steps": [
+    "Create tests/plugins/test_replay_engine.py",
+    "Create helper factories: _make_historical_event, _make_replay_config, _make_market_context, _make_feature_vector following the pattern in tests/plugins/test_audit_trail.py",
+    "Generate at least 20 realistic HistoricalReplayEvent test fixtures with varied outcomes (pump/dump/neutral), event types, exchanges, and dates spanning a realistic window",
+    "Test: look-ahead bias prevention - verify that when replaying event at time T, only events before T are passed to similarity search",
+    "Test: replay with all events being pumps - verify ~100% win rate when decision threshold is met",
+    "Test: replay with all events being dumps - verify ~0% win rate (AVOID decisions or negative BUY outcomes)",
+    "Test: replay with mixed outcomes - verify reasonable metrics",
+    "Test: empty replay (no events) - verify zero counts and no errors",
+    "Test: single event replay - verify correct processing",
+    "Test: regime breakdown accuracy - verify performance is correctly broken down by market regime",
+    "Test: event type breakdown - verify performance grouped by event category",
+    "Test: exchange breakdown - verify performance grouped by exchange",
+    "Test: baseline comparison - verify buy_and_hold, random, and hermes values computed correctly",
+    "Test: compute_replay_metrics with known data for exact metric values (win_rate, sharpe_proxy, max_drawdown, profit_factor, precision, recall)",
+    "Test: NO LLM calls - AST scan of replay.py verifying no imports or calls related to LLMs",
+    "Test: events filtered by config (date range, event_types, exchanges, min_confidence)",
+    "Mock all 8 engine dependencies to return controlled values",
+    "Use pytest.mark.asyncio for async tests (asyncio_mode=auto means just use async def test_*)"
+  ],
+  "acceptance_criteria": [
+    "File tests/plugins/test_replay_engine.py exists and passes AST validation",
+    "At least 20 realistic historical events in test fixtures",
+    "All specified test scenarios covered: look-ahead bias, all pumps, all dumps, mixed, empty, single, regime breakdown, baseline comparison, no-LLM AST scan",
+    "Tests pass with mocked engine dependencies",
+    "Tests verify actual metric computation correctness with known inputs/outputs"
+  ],
+  "verification": [
+    "python3 -c \"import ast; ast.parse(open('tests/plugins/test_replay_engine.py').read())\"",
+    "python3 -m pytest tests/plugins/test_replay_engine.py -v"
+  ],
+  "blocked_reason": null,
+  "findings": "PyPI blocked by proxy. Used AST validation as fallback per context.environment_constraints. 51 test methods across 18 test classes cover all required scenarios. All imports verified to reference existing modules."
+}

@@ -1,0 +1,66 @@
+{
+  "task_id": "task-stage4b-decision-engine",
+  "task_description": "Implement Stage 4B Decision Engine for the Hermes Crypto Intelligence Platform: the orchestrator Stage 4A deliberately deferred, wiring ModelRouter + PromptRegistry + LLMCache + BudgetTracker + LLMProvider behind one coherent interface fed by Stage 3C's structured Explanation. Resolves the decision-authority question in favour of the existing deterministic rule (ADR-019): DeterministicDecisionRule owns BUY/WAIT/AVOID, the LLM produces the reasoning narrative and may only register a visible DivergenceSignal. Adds a HallucinationGuard with five concrete, measured checks (numeric traceability, invented vocabulary, contradiction of counter-evidence, risk omission, overconfidence on low samples) emitting a structured ValidationReport, with a single escalated retry then a deterministic fallback capped in code (ADR-020). Persists through the EXISTING HistoricalPrediction ORM model and the EXISTING DecisionRecord/AuditTrail plus a sidecar LLMAnnotation store, and reports confidence calibration through the EXISTING MetricsRegistry. Ships with the spend gate closed: HERMES_LLM_ENABLED stays False, HERMES_LLM_PROVIDER stays mock, every test uses MockProvider under the autouse network guard, and approximately zero credits are consumed.",
+  "status": "planned",
+  "feature_order": [
+    "FEAT-001"
+  ],
+  "blocked_reason": null,
+  "planned_scope": {
+    "adrs": [
+      "docs/adr/ADR-019-decision-authority.md",
+      "docs/adr/ADR-020-hallucination-guard.md"
+    ],
+    "source_files_to_add": [
+      "src/hermes/llm/decision_rule.py",
+      "src/hermes/llm/lexicon.py",
+      "src/hermes/llm/guard.py",
+      "src/hermes/llm/decision_engine.py",
+      "src/hermes/llm/annotation.py",
+      "src/hermes/llm/persistence.py",
+      "src/hermes/llm/calibration.py"
+    ],
+    "source_files_to_modify": [
+      "src/hermes/core/config.py (add HERMES_LLM_REQUEST_TIMEOUT_SECONDS and HERMES_LLM_MAX_VALIDATION_RETRIES only)",
+      "src/hermes/llm/__init__.py (re-export the 4B surface; still no vendor module import)"
+    ],
+    "test_files_to_add": [
+      "tests/llm/test_decision_rule.py",
+      "tests/llm/test_lexicon.py",
+      "tests/llm/test_guard.py",
+      "tests/llm/test_decision_engine.py",
+      "tests/llm/test_decision_authority.py",
+      "tests/llm/test_annotation.py",
+      "tests/llm/test_llm_persistence.py",
+      "tests/llm/test_calibration.py",
+      "tests/llm/test_spend_gate.py"
+    ],
+    "test_files_to_modify": [
+      "tests/llm/conftest.py (additive shared fixtures)",
+      "tests/llm/test_llm_config.py",
+      "tests/llm/test_secret_hygiene.py",
+      "tests/test_structure.py"
+    ],
+    "docs_to_modify": [
+      "docs/ARCHITECTURE.md",
+      "docs/DEVELOPMENT_ROADMAP.md",
+      "docs/DATABASE_SCHEMA.md",
+      ".env.example"
+    ],
+    "must_not_touch": [
+      "src/hermes/plugins/research_engine/** (architecture freeze; import and read only, git diff must be empty)",
+      "src/hermes/database/models.py (Stage 1 schema freeze; no migration in 4B)",
+      "anything to do with Telegram, human approval workflow (Stage 4C)",
+      "paper trading, execution, order placement, portfolio management, live trading (never)"
+    ]
+  },
+  "measured_baseline_before_changes": {
+    "branch_base": "feature/stage4a-llm-foundation",
+    "pytest": "1017 passed, 0 failed, 5 skipped, 1 warning (known asyncio_mode config warning)",
+    "ruff": "All checks passed! (src/ tests/)",
+    "mypy": "Success: no issues found in 65 source files",
+    "black": "112 files would be left unchanged",
+    "must_not_regress": true
+  },
+  "measured_results": null
+}

@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-003",
+  "type": "docs",
+  "description": "Create ADR-014-replay-engine.md documenting the Replay Engine architecture decisions.",
+  "status": "completed",
+  "steps": [
+    "Create docs/adr/ADR-014-replay-engine.md following the format of existing ADRs (e.g., ADR-013)",
+    "Document why replay is essential for validating intelligence quality",
+    "Document how look-ahead bias is prevented (filtering events by timestamp)",
+    "Document how decisions are made during replay (confidence threshold + probability comparison)",
+    "Document how metrics are computed (win_rate, sharpe_proxy, max_drawdown, profit_factor, precision, recall)",
+    "Document future capability: how this enables A/B testing of pipeline versions",
+    "Include Status: Accepted header"
+  ],
+  "acceptance_criteria": [
+    "File docs/adr/ADR-014-replay-engine.md exists",
+    "Contains sections: Status, Context, Decision, Consequences",
+    "Explains look-ahead bias prevention",
+    "Explains decision logic during replay",
+    "Explains metric computation",
+    "Mentions A/B testing of pipeline versions as future work"
+  ],
+  "verification": [
+    "cat docs/adr/ADR-014-replay-engine.md"
+  ],
+  "blocked_reason": null,
+  "findings": "ADR-014 created with all required sections: Status, Context, Decision, Look-Ahead Bias Prevention, Decision Logic, Metrics Computation, Future A/B Testing, and Consequences."
+}

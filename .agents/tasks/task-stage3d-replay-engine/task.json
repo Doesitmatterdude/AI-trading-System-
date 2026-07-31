@@ -1,0 +1,7 @@
+{
+  "task_id": "task-stage3d-replay-engine",
+  "task_description": "Implement Stage 3D Replay Laboratory for the Hermes Crypto Intelligence Platform. Build the Replay Engine that re-processes historical events through the current pipeline and measures performance with accuracy metrics, look-ahead bias prevention, and baseline comparison.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

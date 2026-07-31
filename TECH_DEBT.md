@@ -12,6 +12,9 @@ Per the milestone's freeze, **only P0 and P1 items discovered with a concrete
 reproduction were fixed.** Everything else is documented, not touched. P2 items
 were deliberately not fixed.
 
+19 items: 2 P0 (1 fixed, 1 deferred), 9 P1 (1 fixed, 8 deferred), 8 P2 (all
+deferred).
+
 | ID | Severity | Status | Summary |
 |----|----------|--------|---------|
 | [TD-01](#td-01) | P0 | DEFERRED | No composition root: nothing wires collectors to the database |
@@ -24,6 +27,7 @@ were deliberately not fixed.
 | [TD-08](#td-08) | P1 | DEFERRED | `docker compose up` fails on a fresh clone; no migration step |
 | [TD-09](#td-09) | P1 | DEFERRED | 5 of 1100 tests are integration-marked; the pool is fully mocked |
 | [TD-10](#td-10) | P1 | DEFERRED | `python -m hermes`, the only entry point, has no tests |
+| [TD-19](#td-19) | P1 | DEFERRED | Detector state persistence is dead code in the shipped path |
 | [TD-11](#td-11) | P2 | DEFERRED | Migration 002 declares server defaults the ORM does not |
 | [TD-12](#td-12) | P2 | DEFERRED | Detector state persistence does sync file I/O inside `async def` |
 | [TD-13](#td-13) | P2 | DEFERRED | `pandas-ta>=0.3.14b1` never built or imported anywhere |
@@ -377,6 +381,56 @@ the next milestone.
 
 ---
 
+## TD-19
+
+**Detector state persistence is dead code in the shipped path.** — P1, DEFERRED
+
+**Description.** `ListingDetector.__init__(state_path: Path | None = None)` writes
+and reads its snapshot state only when `state_path` is set. Both `save_state` and
+`load_state` return immediately when it is `None`:
+
+```python
+target_path = path or self._state_path
+if target_path is None:
+    return
+```
+
+`ExchangeMonitorPlugin` constructs `ListingDetector()` with no argument
+(`src/hermes/plugins/exchange_monitor/__init__.py:105`), and `CollectionScheduler`
+does the same (`scheduler.py:84`). `load_state` is never called anywhere in
+`src/`. So in every shipped configuration the state is memory-only and the
+persistence code never executes.
+
+**Why it matters.** Two consequences, both operational:
+
+1. **Every restart re-detects every market as new.** With no prior snapshot, the
+   first detection cycle after a restart reports the entire market list as fresh
+   listings. `exchange_listings` is protected by `uq_exchange_listing`, but
+   `events` has **no** unique constraint, so each restart inserts one duplicate
+   `Event` row per market. Restart a few times and the event table is mostly
+   noise. The "semantic duplicates" section of
+   `scripts/verify_data_integrity.sql` exists to quantify exactly this.
+2. **The restart-recovery behaviour the code was written for cannot happen.** Task
+   9 of the reality check tests continuity across a kill; there is no continuity
+   to test.
+
+It also means TD-12 (blocking, non-atomic file I/O in `save_state`) is currently
+unreachable in production. Fixing TD-19 without fixing TD-12 would activate that
+bug, so they must be fixed together.
+
+**Fix.** Give `ExchangeMonitorPlugin` a `state_path` argument, default it to a
+sensible location, pass it to `ListingDetector`, and `await
+detector.load_state()` during `initialize()`. Fix TD-12 at the same time so the
+newly live write path is atomic and non-blocking. Separately, add a unique
+constraint or an idempotent upsert to the `events` write path so a lost snapshot
+cannot produce duplicate rows.
+
+**Why deferred.** Adding state wiring to the plugin lifecycle and a constraint to
+the `events` table are both schema and lifecycle changes, which the freeze covers.
+Documented, with the duplicate-detection query in place to measure the damage.
+
+---
+
 ## TD-11
 
 **Migration 002 declares server defaults the ORM does not.** — P2, DEFERRED
@@ -425,6 +479,11 @@ enough to matter, and `save_state` runs on the detection cycle alongside the
 collectors' network I/O. Also not atomic: an interrupted write leaves a truncated
 JSON file that `load_state` cannot parse, which is exactly the restart-recovery
 path task 9 in the runbook tests.
+
+**Currently unreachable.** `ExchangeMonitorPlugin` never passes a `state_path`, so
+both methods return before touching the disk (TD-19). This is P2 rather than P1
+only because of that. Activating state persistence without fixing this promotes it
+to P1 immediately, so TD-19 and TD-12 must be fixed together.
 
 **Fix.** Write to a temporary file in the same directory and `os.replace()` it
 over the target for atomicity, and move both the serialisation and the write into

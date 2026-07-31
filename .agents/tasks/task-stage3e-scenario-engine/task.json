@@ -1,7 +1,11 @@
 {
   "task_id": "task-stage3e-scenario-engine",
   "task_description": "Implement Stage 3E Scenario Simulation Engine for the Hermes Crypto Intelligence Platform. Build the ScenarioEngine that answers 'What if?' questions by simulating hypothetical events against historical data using deterministic Python (no LLM). Includes scenario.py, comprehensive tests, and ADR-015.",
-  "status": "in_progress",
-  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "status": "completed",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003"
+  ],
   "blocked_reason": null
 }

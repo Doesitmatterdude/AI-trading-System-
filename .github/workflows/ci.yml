@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+# Never echo the environment in this workflow. Reference only the specific named
+# variables a step needs; no `env`, `printenv`, `set`, `export -p`, no
+# os.environ dumps, no /proc/self/environ.
+
 jobs:
   quality:
     name: Lint, types and tests
@@ -30,17 +34,27 @@ jobs:
       - name: Install project with dev extras
         run: pip install -e '.[dev]'
 
+      # Cheapest gate first: every file must parse before anything slower runs.
+      - name: AST validation
+        run: python3 scripts/validate_ast.py
+
+      # Static ORM/migration parity. Catches a model added without a migration,
+      # which is exactly how the 14 research tables were left un-migrated.
+      - name: Migration parity (ORM vs Alembic, static)
+        run: python3 scripts/check_migration_parity.py
+
       - name: Lint (ruff)
-        run: ruff check src/ tests/
+        run: ruff check src/ tests/ scripts/
 
       - name: Format check (black)
-        run: black --check src/ tests/
+        run: black --check src/ tests/ scripts/
 
       - name: Type check (mypy)
         run: mypy src/
 
-      # Integration tests use in-memory sqlite+aiosqlite, so no service
-      # containers are required.
+      # With the real packages installed nothing is stubbed, so the integration
+      # markers are live here too. Integration-marked tests use in-memory
+      # sqlite+aiosqlite; the real PostgreSQL work happens in the job below.
       - name: Tests (unit and integration)
         run: >-
           pytest tests/ -v
@@ -48,3 +62,178 @@ jobs:
           --cov-report=term-missing
           --cov-report=xml
           -m "unit or integration"
+
+  integration:
+    name: Real PostgreSQL, Redis and exchange
+    runs-on: ubuntu-latest
+    # Independent of `quality` on purpose: a lint failure must not hide a schema
+    # or connectivity failure, and vice versa.
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hermes
+          POSTGRES_PASSWORD: hermes
+          POSTGRES_DB: hermes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hermes -d hermes"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 10s
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      # Local service containers reachable only from this ephemeral runner. These
+      # are the docker-compose development credentials, not production secrets.
+      HERMES_DATABASE_URL: postgresql+asyncpg://hermes:hermes@localhost:5432/hermes
+      HERMES_REDIS_URL: redis://localhost:6379/0
+      # Keep the LLM layer shut off: this job must never spend credits.
+      HERMES_LLM_ENABLED: "false"
+      HERMES_LLM_PROVIDER: mock
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: hermes
+      PGPASSWORD: hermes
+      PGDATABASE: hermes
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # Real dependencies: asyncpg, sqlalchemy, alembic, redis, ccxt. Nothing in
+      # this job may run against tests/stubs.py.
+      - name: Install project with dev extras
+        run: pip install -e '.[dev]'
+
+      - name: Prove no dependency is stubbed
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import importlib.util, sys
+          required = ["sqlalchemy", "alembic", "asyncpg", "redis", "ccxt",
+                      "pydantic", "pydantic_settings", "structlog", "aiosqlite"]
+          missing = [name for name in required
+                     if importlib.util.find_spec(name) is None]
+          if missing:
+              sys.exit(f"FAILED: not installed, would be stubbed: {missing}")
+          print("OK: all runtime dependencies are real")
+          PY
+
+      # Both containers already declare health checks; this is belt and braces so
+      # a later failure is unambiguously a code failure, not a startup race.
+      - name: Wait for PostgreSQL and Redis
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            if pg_isready -q; then break; fi
+            sleep 2
+          done
+          pg_isready
+          python3 - <<'PY'
+          import os
+          import sys
+          import time
+
+          import redis
+
+          client = redis.Redis.from_url(os.environ["HERMES_REDIS_URL"])
+          for _ in range(60):
+              try:
+                  if client.ping():
+                      print("OK: Redis answers PING")
+                      print("redis_version=" + client.info("server")["redis_version"])
+                      sys.exit(0)
+              except redis.exceptions.RedisError:
+                  pass
+              time.sleep(2)
+          sys.exit("FAILED: Redis never answered PING")
+          PY
+
+      - name: Report PostgreSQL version
+        run: psql -tAc 'SELECT version();'
+
+      # THE point of this job. Before milestone1 this produced 12 of 26 tables.
+      - name: Run migrations against real PostgreSQL
+        run: alembic upgrade head
+
+      - name: Show the applied revision
+        run: alembic current
+
+      # Fails if any ORM table, column, nullability, index, unique constraint or
+      # foreign-key ON DELETE action is missing, or if a UUID primary key does not
+      # generate server-side.
+      - name: Verify the live schema against the ORM
+        run: python3 scripts/verify_schema.py
+
+      - name: Verify table count in the live database
+        run: |
+          set -euo pipefail
+          count=$(psql -tAc "SELECT count(*) FROM information_schema.tables
+                             WHERE table_schema='public'
+                               AND table_name <> 'alembic_version';")
+          echo "public tables after migration: ${count}"
+          test "${count}" -eq 26 || {
+            echo "FAILED: expected 26 tables, found ${count}" >&2
+            psql -c "\dt"
+            exit 1
+          }
+
+      - name: Verify migration downgrade and re-upgrade are reversible
+        run: |
+          set -euo pipefail
+          alembic downgrade base
+          remaining=$(psql -tAc "SELECT count(*) FROM information_schema.tables
+                                 WHERE table_schema='public'
+                                   AND table_name <> 'alembic_version';")
+          test "${remaining}" -eq 0 || {
+            echo "FAILED: downgrade left ${remaining} table(s) behind" >&2
+            exit 1
+          }
+          alembic upgrade head
+
+      - name: Verify RedisStreamsBus against real Redis
+        run: python3 scripts/verify_redis.py
+
+      # Integration-marked tests are skipped in the offline sandbox because the
+      # stubs would make them pass meaninglessly. Here they are real.
+      - name: Integration-marked tests
+        run: pytest tests/ -v -m integration
+
+      - name: Full suite against real dependencies
+        run: pytest tests/ -q -m "unit or integration"
+
+      # Bounded, unauthenticated, rate-limited. Exit 75 means the network flaked,
+      # not that our code is broken, so it warns instead of failing the build.
+      - name: Binance connectivity smoke check (bounded)
+        run: |
+          set -uo pipefail
+          status=0
+          python3 scripts/smoke_binance.py --exchange binance --timeout 60 || status=$?
+          if [ "${status}" -eq 0 ]; then
+            echo "Binance smoke check passed."
+          elif [ "${status}" -eq 75 ]; then
+            echo "::warning title=Binance smoke check skipped::Transient network or exchange-side problem, not a code defect (exit 75, EX_TEMPFAIL)."
+          else
+            echo "::error title=Binance smoke check failed::Collector code or its expectations are wrong (exit ${status})."
+            exit "${status}"
+          fi

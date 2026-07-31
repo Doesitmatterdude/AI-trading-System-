@@ -103,8 +103,10 @@ class ListingCollector(BaseCollector):
 
                 # Attempt to extract the actual listing date from the exchange.
                 # Some exchanges (e.g., Binance) provide this in market info.
-                # Falls back to now() when the exchange does not supply it.
-                listing_date = self._extract_listing_date(market)
+                # Falls back to now() when the exchange does not supply it, and
+                # reports which of the two happened so downstream consumers can
+                # tell a real listing date from a placeholder.
+                listing_date, listing_date_source = self._extract_listing_date(market)
 
                 # Create a ResearchEvent for each active market
                 if active:
@@ -123,9 +125,7 @@ class ListingCollector(BaseCollector):
                             "quote": market.get("quote", ""),
                             "active": active,
                             "type": market.get("type", "spot"),
-                            "listing_date_source": (
-                                "exchange" if listing_date != datetime.now(UTC) else "fallback_now"
-                            ),
+                            "listing_date_source": listing_date_source,
                         },
                     )
                     yield event
@@ -146,9 +146,7 @@ class ListingCollector(BaseCollector):
                             "quote": market.get("quote", ""),
                             "active": active,
                             "type": market.get("type", "spot"),
-                            "listing_date_source": (
-                                "exchange" if listing_date != datetime.now(UTC) else "fallback_now"
-                            ),
+                            "listing_date_source": listing_date_source,
                         },
                     )
                     yield event
@@ -194,8 +192,8 @@ class ListingCollector(BaseCollector):
             yield batch
 
     @staticmethod
-    def _extract_listing_date(market: dict[str, Any]) -> datetime:
-        """Extract the listing date from exchange market data.
+    def _extract_listing_date(market: dict[str, Any]) -> tuple[datetime, str]:
+        """Extract the listing date from exchange market data and its provenance.
 
         Attempts to read the listing timestamp from exchange-specific
         fields. CCXT standardizes some fields, but listing dates are
@@ -206,17 +204,24 @@ class ListingCollector(BaseCollector):
 
         Falls back to datetime.now(UTC) if no listing date is available.
 
+        The provenance string is returned alongside the date rather than inferred
+        from it. Comparing the result against a freshly computed ``now()`` cannot
+        work: the two calls differ by microseconds, so a fallback date would be
+        misreported as coming from the exchange.
+
         Args:
             market: CCXT market dictionary.
 
         Returns:
-            datetime of the listing, or now(UTC) as fallback.
+            Tuple of (listing datetime, provenance) where provenance is
+            ``"exchange"`` when the exchange supplied the date and
+            ``"fallback_now"`` when it did not.
         """
         # Try CCXT-level 'created' field (millisecond timestamp)
         created = market.get("created")
         if created is not None:
             try:
-                return datetime.fromtimestamp(int(created) / 1000, tz=UTC)
+                return datetime.fromtimestamp(int(created) / 1000, tz=UTC), "exchange"
             except (ValueError, TypeError, OSError):
                 pass
 
@@ -227,7 +232,7 @@ class ListingCollector(BaseCollector):
             list_time = info.get("listTime")
             if list_time is not None:
                 try:
-                    return datetime.fromtimestamp(int(list_time) / 1000, tz=UTC)
+                    return datetime.fromtimestamp(int(list_time) / 1000, tz=UTC), "exchange"
                 except (ValueError, TypeError, OSError):
                     pass
 
@@ -235,9 +240,9 @@ class ListingCollector(BaseCollector):
             created_at = info.get("created_at")
             if created_at is not None:
                 try:
-                    return datetime.fromisoformat(str(created_at))
+                    return datetime.fromisoformat(str(created_at)), "exchange"
                 except (ValueError, TypeError):
                     pass
 
         # Fallback: no historical date available from this exchange
-        return datetime.now(UTC)
+        return datetime.now(UTC), "fallback_now"

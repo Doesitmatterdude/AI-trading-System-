@@ -704,3 +704,263 @@ class TestEventPersistencePlugin:
         repr_str = repr(plugin)
         assert "EventPersistencePlugin" in repr_str
         assert "Event Persistence" in repr_str
+
+
+# ---------------------------------------------------------------------------
+# Duplicate suppression (TECH_DEBT.md TD-20)
+# ---------------------------------------------------------------------------
+
+
+class _EventStore:
+    """In-memory stand-in for the ``events`` table.
+
+    Simplification, stated openly: the offline SQLAlchemy stub renders every
+    statement as the same opaque sentinel, so the duplicate probe cannot be
+    answered by evaluating its WHERE clause. It is answered from the recorded
+    rows instead. Every test using this store replays one *identical* event, so
+    "any event already recorded" and "this exact event already recorded"
+    coincide, and the assertion under test -- that the pipeline probes before
+    it inserts, and skips when the probe matches -- is exercised for real.
+    """
+
+    def __init__(self, expect_probe: bool = True) -> None:
+        self.events: list[Any] = []
+        self.other_rows: list[Any] = []
+        self.probe_calls = 0
+        #: False when the pipeline under test has duplicate suppression off, so
+        #: the first statement of each transaction is the token lookup instead.
+        self.expect_probe = expect_probe
+
+    def new_session(self) -> _RecordingSession:
+        return _RecordingSession(self)
+
+
+class _RecordingSession:
+    """Async session that records writes and answers the duplicate probe."""
+
+    def __init__(self, store: _EventStore) -> None:
+        self._store = store
+        self._executes = 0
+
+    def add(self, obj: Any) -> None:
+        if hasattr(obj, "event_type") and hasattr(obj, "title"):
+            self._store.events.append(obj)
+        else:
+            self._store.other_rows.append(obj)
+
+    async def flush(self) -> None:
+        return None
+
+    async def commit(self) -> None:
+        return None
+
+    async def rollback(self) -> None:
+        return None
+
+    async def execute(self, _stmt: Any) -> Any:
+        self._executes += 1
+        result = MagicMock()
+        if self._executes == 1 and self._store.expect_probe:
+            # The duplicate probe: select(Event.id) ... limit(1)
+            self._store.probe_calls += 1
+            existing = 1 if self._store.events else None
+            result.scalar_one_or_none = MagicMock(return_value=existing)
+            return result
+        # The token lookup.
+        token = MagicMock()
+        token.id = 7
+        result.scalar_one_or_none = MagicMock(return_value=token)
+        return result
+
+
+def _patched_get_session(store: _EventStore) -> Any:
+    """An asynccontextmanager replacing the pipeline's ``get_session``."""
+    import contextlib
+
+    @contextlib.asynccontextmanager
+    async def _get_session(_factory: Any = None) -> Any:
+        yield store.new_session()
+
+    return _get_session
+
+
+class TestEventPipelineDeduplication:
+    """An identical event replayed inside the window is written once."""
+
+    def test_identical_listing_is_written_once(self) -> None:
+        async def _test() -> None:
+            from hermes.plugins.event_persistence.pipeline import EventPipeline
+            from hermes.plugins.exchange_monitor.models import DetectedListing
+
+            listing = DetectedListing(
+                exchange="binance",
+                symbol="NEW",
+                trading_pair="NEW/USDT",
+                base_currency="NEW",
+                quote_currency="USDT",
+                detected_at=datetime(2024, 1, 1, tzinfo=UTC),
+            )
+            store = _EventStore()
+
+            with patch(
+                "hermes.plugins.event_persistence.pipeline.get_session",
+                _patched_get_session(store),
+            ):
+                pipeline = EventPipeline(session_factory=None)
+                await pipeline.process_listing(listing)
+                # "Restart": the same detection is replayed by a fresh process.
+                await pipeline.process_listing(listing)
+
+            assert store.probe_calls == 2
+            assert len(store.events) == 1
+
+        run_async(_test())
+
+    def test_identical_delisting_is_written_once(self) -> None:
+        async def _test() -> None:
+            from hermes.plugins.event_persistence.pipeline import EventPipeline
+            from hermes.plugins.exchange_monitor.models import DetectedDelisting
+
+            delisting = DetectedDelisting(
+                exchange="binance",
+                symbol="OLD",
+                trading_pair="OLD/USDT",
+                base_currency="OLD",
+                quote_currency="USDT",
+                detected_at=datetime(2024, 1, 1, tzinfo=UTC),
+            )
+            store = _EventStore()
+
+            with patch(
+                "hermes.plugins.event_persistence.pipeline.get_session",
+                _patched_get_session(store),
+            ):
+                pipeline = EventPipeline(session_factory=None)
+                await pipeline.process_delisting(delisting)
+                await pipeline.process_delisting(delisting)
+
+            assert len(store.events) == 1
+
+        run_async(_test())
+
+    def test_identical_change_is_written_once(self) -> None:
+        async def _test() -> None:
+            from hermes.plugins.event_persistence.pipeline import EventPipeline
+            from hermes.plugins.exchange_monitor.models import TradingPairChange
+
+            change = TradingPairChange(
+                exchange="binance",
+                trading_pair="BTC/USDT",
+                change_type="margin",
+                old_value="False",
+                new_value="True",
+                detected_at=datetime(2024, 1, 1, tzinfo=UTC),
+            )
+            store = _EventStore()
+
+            with patch(
+                "hermes.plugins.event_persistence.pipeline.get_session",
+                _patched_get_session(store),
+            ):
+                pipeline = EventPipeline(session_factory=None)
+                await pipeline.process_change(change)
+                await pipeline.process_change(change)
+
+            assert len(store.events) == 1
+
+        run_async(_test())
+
+    def test_the_probe_is_what_suppresses_the_duplicate(self) -> None:
+        """With the window disabled the same event is written twice."""
+
+        async def _test() -> None:
+            from hermes.plugins.event_persistence.pipeline import EventPipeline
+            from hermes.plugins.exchange_monitor.models import TradingPairChange
+
+            change = TradingPairChange(
+                exchange="binance",
+                trading_pair="BTC/USDT",
+                change_type="margin",
+                old_value="False",
+                new_value="True",
+                detected_at=datetime(2024, 1, 1, tzinfo=UTC),
+            )
+            store = _EventStore(expect_probe=False)
+
+            with patch(
+                "hermes.plugins.event_persistence.pipeline.get_session",
+                _patched_get_session(store),
+            ):
+                pipeline = EventPipeline(session_factory=None, dedup_window_seconds=0)
+                await pipeline.process_change(change)
+                await pipeline.process_change(change)
+
+            assert store.probe_calls == 0
+            assert len(store.events) == 2
+
+        run_async(_test())
+
+    def test_probe_returns_false_when_disabled(self) -> None:
+        async def _test() -> None:
+            from hermes.plugins.event_persistence.pipeline import EventPipeline
+
+            pipeline = EventPipeline(dedup_window_seconds=0)
+            session = AsyncMock()
+            result = await pipeline._is_duplicate_event(
+                session,
+                event_type="new_listing",
+                source="exchange_monitor:binance",
+                title="t",
+                description="d",
+                event_date=datetime(2024, 1, 1, tzinfo=UTC),
+            )
+            assert result is False
+            session.execute.assert_not_called()
+
+        run_async(_test())
+
+    def test_probe_reports_true_only_when_a_row_matches(self) -> None:
+        async def _test() -> None:
+            from hermes.plugins.event_persistence.pipeline import EventPipeline
+
+            pipeline = EventPipeline()
+
+            for stored, expected in ((None, False), (42, True)):
+                found = MagicMock()
+                found.scalar_one_or_none = MagicMock(return_value=stored)
+                session = AsyncMock()
+                session.execute = AsyncMock(return_value=found)
+
+                assert (
+                    await pipeline._is_duplicate_event(
+                        session,
+                        event_type="delisting",
+                        source="exchange_monitor:binance",
+                        title="t",
+                        description="d",
+                        event_date=datetime(2024, 1, 1, tzinfo=UTC),
+                    )
+                    is expected
+                )
+
+        run_async(_test())
+
+    def test_default_window_is_twenty_four_hours(self) -> None:
+        from hermes.plugins.event_persistence.pipeline import (
+            DEFAULT_DEDUP_WINDOW_SECONDS,
+            EventPipeline,
+        )
+
+        assert DEFAULT_DEDUP_WINDOW_SECONDS == 86_400
+        assert EventPipeline()._dedup_window_seconds == 86_400
+
+    def test_plugin_passes_the_window_to_the_pipeline(self) -> None:
+        async def _test() -> None:
+            from hermes.plugins.event_persistence import EventPersistencePlugin
+
+            plugin = EventPersistencePlugin(dedup_window_seconds=120)
+            await plugin.initialize()
+            assert plugin.pipeline is not None
+            assert plugin.pipeline._dedup_window_seconds == 120
+
+        run_async(_test())

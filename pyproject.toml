@@ -32,6 +32,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Vendor SDKs for the Stage 4A LLM layer. Deliberately an optional extra and NOT a
+# runtime or dev dependency: neither CI nor the sandbox installs them, so the lazy
+# import inside AnthropicProvider._complete / OpenAIProvider._complete stays honest
+# and hermes.llm remains importable with no SDK present.
+llm = [
+    "anthropic>=0.40.0",
+    "openai>=1.50.0",
+]
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",

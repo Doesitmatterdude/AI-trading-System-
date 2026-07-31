@@ -8,9 +8,13 @@ Measures, and states a pass threshold for each:
 * disk I/O: sequential write and read throughput in the database's data path
 * database latency: connect, ``SELECT 1``, single-row INSERT, indexed SELECT,
   and a 1000-row batch INSERT
+* Redis latency: ``PING`` and ``XADD`` round trips through ``RedisStreamsBus``
 * collector latency: one full ``ListingCollector`` pass, wall clock and per event
+* event throughput and duplicate rate, read from the ``events`` table over a
+  window you choose with ``--throughput-window-hours``
 
-Requires a migrated database. Reads only ``HERMES_DATABASE_URL`` by name.
+Requires a migrated database. Reads only ``HERMES_DATABASE_URL`` and
+``HERMES_REDIS_URL`` by name.
 ``psutil`` is used when available and falls back to ``/proc`` and
 ``resource.getrusage`` otherwise, so it works on a bare Linux host.
 
@@ -51,6 +55,9 @@ THRESHOLDS = {
     "disk_read_mb_s": 10.0,
     "peak_rss_mb": 1024.0,
     "collector_seconds": 120.0,
+    "redis_ping_p95_ms": 25.0,
+    "redis_xadd_p95_ms": 50.0,
+    "event_duplicate_rate_pct": 0.0,
 }
 
 #: How many iterations per latency measurement.
@@ -281,6 +288,102 @@ async def measure_database(results: Results) -> None:
         await engine.dispose()
 
 
+async def measure_redis(results: Results) -> None:
+    """PING and XADD latency through the production RedisStreamsBus."""
+    print("\n-- REDIS --")
+    from hermes.core.bus import RedisStreamsBus
+    from hermes.core.config import get_settings
+
+    url = os.environ.get("HERMES_REDIS_URL") or get_settings().redis_url
+    print(f"  {url}")
+
+    bus = RedisStreamsBus(url)
+    await bus.start()
+    try:
+        if not await bus.health_check():
+            results.failures.append("redis health_check() returned False; no latency measured")
+            print("  FAIL: health_check() returned False")
+            return
+
+        latencies = []
+        for _ in range(ITERATIONS):
+            tick = time.perf_counter()
+            await bus.health_check()
+            latencies.append((time.perf_counter() - tick) * 1000)
+        results.record("redis_ping_p95_ms", _percentile(latencies, 0.95), "ms")
+        results.note("redis_ping_median_ms", statistics.median(latencies), "ms")
+
+        channel = f"hermes:benchmark:{os.getpid()}"
+        latencies = []
+        for index in range(ITERATIONS):
+            tick = time.perf_counter()
+            await bus.publish(channel, {"n": index})
+            latencies.append((time.perf_counter() - tick) * 1000)
+        results.record("redis_xadd_p95_ms", _percentile(latencies, 0.95), "ms")
+        results.note("redis_xadd_median_ms", statistics.median(latencies), "ms")
+        print(f"  {ITERATIONS} pings and {ITERATIONS} XADDs measured on {channel}")
+    finally:
+        await bus.stop()
+
+
+async def measure_event_quality(results: Results, window_hours: float) -> None:
+    """Event throughput and duplicate rate over the recent window.
+
+    Throughput counts ``events`` rows created in the window. The duplicate rate
+    counts rows that share an identity with an earlier row -- the same identity
+    the pipeline's suppression probe uses -- expressed as a percentage of the
+    rows in the window. Its threshold is 0: after the TD-20 fix a duplicate must
+    never appear.
+
+    Args:
+        results: Collector for the measurements.
+        window_hours: How far back to look.
+    """
+    print(f"\n-- EVENTS (last {window_hours:g}h) --")
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from hermes.core.config import get_settings
+
+    url = os.environ.get("HERMES_DATABASE_URL") or get_settings().database_url
+    engine = create_async_engine(url)
+    try:
+        async with engine.connect() as connection:
+            total = (
+                await connection.execute(
+                    text(
+                        "SELECT count(*) FROM events "
+                        "WHERE created_at >= now() - make_interval(hours => :h)"
+                    ),
+                    {"h": window_hours},
+                )
+            ).scalar() or 0
+            duplicates = (
+                await connection.execute(
+                    text(
+                        "SELECT coalesce(sum(extra), 0) FROM ("
+                        "  SELECT count(*) - 1 AS extra FROM events"
+                        "  WHERE created_at >= now() - make_interval(hours => :h)"
+                        "  GROUP BY event_type, source, title, description"
+                        "  HAVING count(*) > 1"
+                        ") d"
+                    ),
+                    {"h": window_hours},
+                )
+            ).scalar() or 0
+
+        results.note("event_rows_in_window", float(total), "rows")
+        results.note("event_throughput_per_hour", total / window_hours, "rows/h")
+        rate = (duplicates / total * 100) if total else 0.0
+        results.note("event_duplicate_rows", float(duplicates), "rows")
+        results.record("event_duplicate_rate_pct", rate, "%")
+        print(f"  {total} event rows, {duplicates} duplicate row(s), {rate:.3f}% duplicate rate")
+        if total == 0:
+            print("  NOTE: 0 rows in the window means throughput is unmeasured, not zero.")
+    finally:
+        await engine.dispose()
+
+
 async def measure_collector(results: Results, exchange: str) -> None:
     """One full ListingCollector pass against a live exchange."""
     print(f"\n-- COLLECTOR ({exchange}) --")
@@ -306,7 +409,13 @@ async def measure_collector(results: Results, exchange: str) -> None:
         results.failures.append("collector yielded 0 events; the pass produced no data")
 
 
-async def _amain(exchange: str, skip_collector: bool, disk_path: str) -> int:
+async def _amain(
+    exchange: str,
+    skip_collector: bool,
+    disk_path: str,
+    skip_redis: bool,
+    window_hours: float,
+) -> int:
     """Run every measurement under a memory sampler."""
     results = Results()
     sampler = MemorySampler()
@@ -315,6 +424,11 @@ async def _amain(exchange: str, skip_collector: bool, disk_path: str) -> int:
         measure_cpu(results)
         measure_disk(results, disk_path)
         await measure_database(results)
+        if skip_redis:
+            print("\n-- REDIS -- skipped (--skip-redis)")
+        else:
+            await measure_redis(results)
+        await measure_event_quality(results, window_hours)
         if not skip_collector:
             await measure_collector(results, exchange)
         else:
@@ -343,6 +457,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exchange", default="binance", help="exchange for the collector pass")
     parser.add_argument("--skip-collector", action="store_true", help="skip the live exchange pass")
+    parser.add_argument("--skip-redis", action="store_true", help="skip the Redis latency pass")
+    parser.add_argument(
+        "--throughput-window-hours",
+        type=float,
+        default=24.0,
+        help="window for event throughput and duplicate rate (default: 24)",
+    )
     parser.add_argument(
         "--disk-path",
         default=".",
@@ -350,12 +471,24 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if args.throughput_window_hours <= 0:
+        print("FAILED: --throughput-window-hours must be positive", file=sys.stderr)
+        return 2
+
     if not os.path.isdir(args.disk_path):
         print(f"FAILED: --disk-path {args.disk_path!r} is not a directory", file=sys.stderr)
         return 2
 
     try:
-        return asyncio.run(_amain(args.exchange, args.skip_collector, args.disk_path))
+        return asyncio.run(
+            _amain(
+                args.exchange,
+                args.skip_collector,
+                args.disk_path,
+                args.skip_redis,
+                args.throughput_window_hours,
+            )
+        )
     except Exception as exc:  # noqa: BLE001 - the benchmark must fail loudly
         print(
             f"FAILED: the benchmark could not run: {type(exc).__name__}: {exc}",

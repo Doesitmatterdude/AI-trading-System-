@@ -12,9 +12,12 @@
 #   4. exchange returns HTTP 500  (server error)
 #   5. exchange request times out
 #   6. exchange DNS resolution fails
+#   7. the network drops mid-request (host unreachable / connection reset)
 #
-# Scenarios 3-6 are injected in-process against the collector, so no traffic is
-# sent to a real exchange and no fault injection proxy is needed.
+# Scenarios 3-7 are injected in-process against the collector, so no traffic is
+# sent to a real exchange and no fault injection proxy is needed. Section
+# "Manual variants" of docs/REALITY_CHECK_RUNBOOK.md task 10 has the real
+# `docker network disconnect` version of scenario 7.
 #
 # Usage:
 #   scripts/chaos_test.sh            # all scenarios
@@ -55,7 +58,7 @@ export HERMES_DATABASE_URL HERMES_REDIS_URL
 
 SCENARIOS=("$@")
 if [ ${#SCENARIOS[@]} -eq 0 ]; then
-  SCENARIOS=(db redis http429 http500 timeout dns)
+  SCENARIOS=(db redis http429 http500 timeout dns netdisconnect)
 fi
 
 wants() {
@@ -280,6 +283,14 @@ if wants dns; then
           transient network fault."
 fi
 
+if wants netdisconnect; then
+  run_exchange_fault "network disconnect" \
+    'OSError(101, "Network is unreachable")' \
+    "the interface goes away mid-request: clean degradation, no events,
+          connection closed once. This is the in-process form; the real
+          'docker network disconnect' variant is in the runbook."
+fi
+
 # --- summary --------------------------------------------------------------
 banner "CHAOS TEST SUMMARY"
 echo "passed: ${PASSED}"
@@ -295,5 +306,7 @@ echo
 echo "RESULT: PASS - all ${PASSED} checks passed."
 echo
 echo "NOTE: these scenarios prove the collector and the transports degrade"
-echo "      cleanly. They do NOT prove the running application recovers, because"
-echo "      no shipped entry point writes to the database (TECH_DEBT.md TD-01)."
+echo "      cleanly in isolation. Whether the running application survives the"
+echo "      same faults is covered separately by phase 'recovery' of"
+echo "      scripts/reality_check.sh, which faults PostgreSQL and Redis"
+echo "      underneath a live 'python -m hermes run'."

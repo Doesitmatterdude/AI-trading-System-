@@ -36,3 +36,7 @@ Thumbs.db
 # Docker volumes
 postgres_data/
 redis_data/
+
+# Reality check artefacts and runtime state
+reality-check-*/
+var/

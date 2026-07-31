@@ -4,12 +4,11 @@
 MILESTONE 1 task 7: run the collector for a fixed duration against live
 exchanges, persist what it finds, and report what actually landed in PostgreSQL.
 
-**This is a verification harness, not a production composition root.** Nothing in
-``src/`` wires a collector to the database (TECH_DEBT.md TD-01), so the shipped
-``python -m hermes run-monitor`` cannot write a row. This script performs that
-wiring with the existing public plugin API and nothing else: it constructs no new
-abstraction and adds no capability the plugins do not already expose. When TD-01
-is fixed, this script should be replaced by the real entry point.
+**This is a measurement harness around the real composition root, not a second
+wiring of its own.** Since TD-01 was fixed it builds a
+:class:`hermes.app.HermesApplication` -- exactly what ``python -m hermes run``
+builds -- and only adds row counting and detection counting around it, so what
+it measures is the shipped code path.
 
 Usage:
 
@@ -60,14 +59,20 @@ async def _counts(session_factory) -> dict[str, int]:
         }
 
 
-async def _amain(minutes: float, interval: int, exchanges: list[str] | None) -> int:
-    """Wire monitor to persistence, run for the requested duration, report."""
+async def _amain(
+    minutes: float,
+    interval: int,
+    exchanges: list[str] | None,
+    state_path: str | None,
+) -> int:
+    """Run the composition root for the requested duration and report."""
+    from pathlib import Path
+
     from sqlalchemy.ext.asyncio import create_async_engine
 
+    from hermes.app import AppConfig, HermesApplication
     from hermes.core.config import get_settings
     from hermes.database.session import create_session_factory
-    from hermes.plugins.event_persistence import EventPersistencePlugin
-    from hermes.plugins.exchange_monitor import ExchangeMonitorPlugin
 
     settings = get_settings()
     url = _database_url()
@@ -86,14 +91,13 @@ async def _amain(minutes: float, interval: int, exchanges: list[str] | None) -> 
         before = await _counts(session_factory)
         print(f"row counts before: {before}")
 
-        monitor = ExchangeMonitorPlugin(
+        config = AppConfig.from_settings(
+            settings,
+            exchange_ids=tuple(exchanges) if exchanges else None,
             interval_seconds=interval,
-            exchange_ids=exchanges,
+            state_path=Path(state_path) if state_path else None,
         )
-        persistence = EventPersistencePlugin(
-            session_factory=session_factory,
-            exchange_monitor=monitor,
-        )
+        app = HermesApplication(config, engine=engine, session_factory=session_factory)
 
         # Count detections independently of persistence so a persistence failure
         # is distinguishable from the exchanges simply being quiet.
@@ -103,14 +107,12 @@ async def _amain(minutes: float, interval: int, exchanges: list[str] | None) -> 
 
             return record
 
-        monitor.register_listing_callback(counter("listing"))
-        monitor.register_delisting_callback(counter("delisting"))
-        monitor.register_change_callback(counter("change"))
-
-        await persistence.initialize()
-        await persistence.start()
-        await monitor.initialize()
-        await monitor.start()
+        await app.startup()
+        assert app.monitor is not None
+        app.monitor.register_listing_callback(counter("listing"))
+        app.monitor.register_delisting_callback(counter("delisting"))
+        app.monitor.register_change_callback(counter("change"))
+        print(f"state file: {config.state_path or 'memory-only'}")
 
         deadline = time.monotonic() + minutes * 60
         stop = asyncio.Event()
@@ -140,8 +142,7 @@ async def _amain(minutes: float, interval: int, exchanges: list[str] | None) -> 
             )
 
         print("stopping...")
-        await monitor.stop()
-        await persistence.stop()
+        await app.shutdown()
 
         after = await _counts(session_factory)
         elapsed = (datetime.now(UTC) - started).total_seconds()
@@ -195,12 +196,20 @@ def main() -> int:
         "--interval", type=int, default=300, help="detection cycle interval in seconds"
     )
     parser.add_argument(
-        "--exchanges", nargs="+", default=None, help="exchange ids (default: all supported)"
+        "--exchanges", nargs="+", default=None, help="exchange ids (default: binance only)"
+    )
+    parser.add_argument(
+        "--state-path",
+        default="var/hermes/exchange_monitor_state.json",
+        help=(
+            "detector checkpoint file (default: var/hermes/exchange_monitor_state.json; "
+            "pass an empty string for memory-only state)"
+        ),
     )
     args = parser.parse_args()
 
     try:
-        return asyncio.run(_amain(args.minutes, args.interval, args.exchanges))
+        return asyncio.run(_amain(args.minutes, args.interval, args.exchanges, args.state_path))
     except Exception as exc:  # noqa: BLE001 - the harness must fail loudly
         print(
             f"FAILED: the collection run could not start or crashed: "

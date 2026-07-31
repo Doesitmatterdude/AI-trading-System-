@@ -21,7 +21,7 @@ Two deliberate points where this migration is stricter than the ORM:
    reason.
 
 Because of that, ``alembic revision --autogenerate`` will report these server
-defaults as removable until the ORM declares them too. See TECH_DEBT.md TD-07.
+defaults as removable until the ORM declares them too. See TECH_DEBT.md TD-11.
 """
 
 from __future__ import annotations

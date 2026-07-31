@@ -148,7 +148,7 @@ class TestColumnParity:
         """The market snapshot table carries all 15 specified context fields.
 
         Note that the schema having the columns is not the same as the collector
-        populating them; MarketSnapshotCollector fills only 5 (TECH_DEBT.md TD-04).
+        populating them; MarketSnapshotCollector leaves 8 of them None (TECH_DEBT.md TD-04).
         """
         columns = migration_tables["historical_research_market_snapshots"].columns
         context_fields = {

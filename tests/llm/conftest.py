@@ -22,6 +22,7 @@ either way.
 
 from __future__ import annotations
 
+import asyncio
 import socket
 from collections.abc import Iterator
 from typing import Any
@@ -31,6 +32,18 @@ import pytest
 from hermes.core.config import get_settings
 
 NETWORK_FORBIDDEN_MESSAGE = "network access is forbidden in LLM tests"
+
+
+def run_async(coro: Any) -> Any:
+    """Run a coroutine synchronously, matching the suite-wide test convention.
+
+    Args:
+        coro: The coroutine to run.
+
+    Returns:
+        Whatever the coroutine returns.
+    """
+    return asyncio.run(coro)
 
 
 @pytest.fixture(autouse=True)

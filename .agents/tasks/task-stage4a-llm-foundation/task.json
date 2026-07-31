@@ -1,0 +1,39 @@
+{
+  "task_id": "task-stage4a-llm-foundation",
+  "task_description": "Implement Stage 4A LLM Foundation for the Hermes Crypto Intelligence Platform: the cost-control layer built before anything that spends credits. Vendor-neutral LLMProvider ABC (MockProvider, AnthropicProvider, OpenAIProvider) mirroring the MessageBus pattern of ADR-002, a model router that sends each task to the smallest capable tier and structurally refuses loop/polling/scheduled call contexts, a versioned prompt template system slot-filled from Stage 3C Explanation objects, an LLM response cache with TTL and LRU eviction, a latching credit budget tracker with warning thresholds and a protected reserve reporting through the existing MetricsRegistry, HERMES_-prefixed configuration, and ADR-017 plus ADR-018.",
+  "status": "complete",
+  "feature_order": [
+    "FEAT-001"
+  ],
+  "blocked_reason": null,
+  "measured_results": {
+    "branch": "feature/stage4a-llm-foundation",
+    "pytest": "1017 passed, 0 failed, 5 skipped, 1 warning (known asyncio_mode config warning)",
+    "baseline_check": "733 passed, 5 skipped with tests/llm ignored and the two new test_structure.py cases deselected - the pre-existing baseline is intact and unmodified",
+    "new_tests": 284,
+    "ruff": "All checks passed! (src/ tests/)",
+    "black": "112 files would be left unchanged (was 90 before this stage)",
+    "mypy": "Success: no issues found in 65 source files (was 56 before this stage)",
+    "credits_consumed": "~0 - every test uses MockProvider (cost_usd hard-coded to 0.0); tests/llm blocks sockets with an autouse fixture; no vendor SDK is installed",
+    "third_party_dependencies_added": "none at runtime; anthropic and openai are an optional [project.optional-dependencies] llm extra only, so tests/stubs.py needed no change",
+    "source_files_added": [
+      "src/hermes/llm/__init__.py",
+      "src/hermes/llm/router.py",
+      "src/hermes/llm/provider.py",
+      "src/hermes/llm/anthropic_provider.py",
+      "src/hermes/llm/openai_provider.py",
+      "src/hermes/llm/prompts.py",
+      "src/hermes/llm/cache.py",
+      "src/hermes/llm/budget.py",
+      "src/hermes/llm/fallback.py"
+    ],
+    "pre_existing_source_modified": [
+      "src/hermes/core/config.py (HERMES_LLM_* settings block only, as the task requires)"
+    ],
+    "requires_manual_or_ci_verification": [
+      "Real pydantic-settings validation and .env loading of the new HERMES_LLM_* fields (CI installs the real package; locally the offline stub is used)",
+      "Real structlog processor output for redaction assertions (locally the stub renders key=value; positive log assertions use a RecordingLogger that is environment independent)",
+      "Any AnthropicProvider / OpenAIProvider round trip, which needs an installed SDK, a live API key and network access"
+    ]
+  }
+}

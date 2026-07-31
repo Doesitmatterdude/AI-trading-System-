@@ -1,0 +1,30 @@
+{
+  "project_type": "Python async platform with plugin architecture (Hermes Crypto Intelligence)",
+  "language": "Python 3.12",
+  "build_system": "setuptools via pyproject.toml, pip install -e '.[dev]'",
+  "test_framework": "pytest with pytest-asyncio (asyncio_mode=auto), run_async() helper pattern in tests",
+  "build_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+  "test_command": "python3 -m pytest tests/ -v",
+  "verification_instructions": "1. AST parse all .py files in src/ and tests/. 2. Run pytest if available. 3. Check ruff if available.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "pip install -e '.[dev]' (if network allows), otherwise use AST validation",
+  "environment_constraints": "Open internet available but PyPI may be blocked. Use AST validation as primary gate. Branch: feature/stage3a-research-core (create from feature/p0-p1-infrastructure-fixes)",
+  "contribution_requirements": "NO LLM calls in data processing engines. Use stdlib dataclasses for pipeline models. Use structlog for logging. Full type hints. Tests with run_async() helper pattern. Architecture freeze - do not modify existing P0/P1 code.",
+  "key_patterns": "1. All research engine modules are 'NO LLM zone' - deterministic Python only. 2. stdlib dataclasses for pipeline models (see models.py). 3. structlog via get_logger(). 4. Tests use run_async() helper and mock external deps. 5. Config via pydantic-settings with HERMES_ prefix. 6. FeatureVector has 13 features: event_id, days_since_launch, market_cap_category, fdv_ratio, liquidity_score, exchange_tier, btc_trend, volume_change, volatility, event_type, sector, blockchain, community_score, developer_activity. 7. SearchEngine provides async search(query) returning SearchResult with events list. 8. ADRs follow format: Status, Context, Decision, Consequences.",
+  "relevant_files": [
+    "src/hermes/plugins/research_engine/models.py",
+    "src/hermes/plugins/research_engine/features.py",
+    "src/hermes/plugins/research_engine/search.py",
+    "src/hermes/plugins/research_engine/market_snapshot.py",
+    "src/hermes/plugins/research_engine/quality.py",
+    "src/hermes/plugins/research_engine/__init__.py",
+    "src/hermes/core/config.py",
+    "src/hermes/core/logging.py",
+    "src/hermes/core/plugin.py",
+    "src/hermes/database/models.py",
+    "tests/plugins/test_research_features.py",
+    "tests/conftest.py",
+    "docs/adr/ADR-003-deterministic-first.md"
+  ],
+  "directory_structure": "src/hermes/core/ (config, plugin ABC, bus, logging), src/hermes/database/ (SQLAlchemy 2.0 models, session), src/hermes/plugins/research_engine/ (all research modules), tests/ (conftest.py + test files), tests/plugins/ (plugin-specific tests), docs/adr/ (ADR-001 through ADR-005 exist)"
+}

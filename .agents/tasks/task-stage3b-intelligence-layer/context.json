@@ -1,0 +1,29 @@
+{
+  "project_type": "Python async platform - Hermes Crypto Intelligence",
+  "language": "Python 3.12",
+  "build_system": "setuptools with pyproject.toml; pip for deps (but PyPI is blocked in this environment)",
+  "test_framework": "pytest with pytest-asyncio; tests in tests/ directory; test files follow test_<name>.py pattern; run_async() helper used for sync test of async code; fixtures in tests/conftest.py",
+  "build_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+  "test_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\"",
+  "verification_instructions": "1. Run AST parse check on src/ and tests/ to ensure all Python files are syntactically valid. 2. Verify imports resolve structurally (no circular imports via AST). 3. Verify no LLM/AI imports exist in the new modules.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "PyPI is blocked. All validation must be done via AST parsing and static analysis. Do NOT attempt pip install.",
+  "environment_constraints": "PyPI is blocked (proxy returns 403). Cannot install packages. Use only AST validation for build/test. structlog, pydantic, etc. are referenced but cannot be imported at runtime in this sandbox. All code must be syntactically valid Python that would work if deps were installed.",
+  "contribution_requirements": "1. NO LLM zones enforced in all research engine modules. 2. Use stdlib dataclasses for pipeline models. 3. Use structlog via hermes.core.logging.get_logger(). 4. Full type hints required. 5. Docstrings on all public classes/methods. 6. Tests with realistic mocked data, edge cases, boundary tests.",
+  "key_patterns": "1. StrEnum for category enums (see EventCategory, MarketRegime). 2. @dataclass for output models with field(default_factory=...) for mutable defaults. 3. Engine classes with __init__ and main compute methods. 4. Logger initialized at module level: logger = get_logger(module='name'). 5. Tests: class-based grouping (TestXxx), run_async() helper, pytest.approx for floats. 6. Confidence scoring pattern: use ConfidenceEngine._compute_sample_size_factor pattern. 7. ADR docs follow consistent format: Status, Context, Decision, Consequences.",
+  "relevant_files": [
+    "src/hermes/plugins/research_engine/models.py",
+    "src/hermes/plugins/research_engine/regime.py",
+    "src/hermes/plugins/research_engine/confidence.py",
+    "src/hermes/plugins/research_engine/similarity.py",
+    "src/hermes/plugins/research_engine/validation.py",
+    "src/hermes/plugins/research_engine/notebook.py",
+    "src/hermes/core/logging.py",
+    "src/hermes/core/metrics.py",
+    "tests/plugins/test_similarity_engine.py",
+    "tests/plugins/test_confidence_engine.py",
+    "tests/plugins/test_market_regime.py",
+    "docs/adr/ADR-006-similarity-engine.md"
+  ],
+  "directory_structure": "src/hermes/core/ - core infrastructure (logging, metrics, bus). src/hermes/plugins/research_engine/ - all research modules. tests/plugins/ - plugin tests. docs/adr/ - architecture decision records."
+}

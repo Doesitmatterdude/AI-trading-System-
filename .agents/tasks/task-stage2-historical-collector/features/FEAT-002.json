@@ -1,0 +1,38 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Implement the Volume Collector plugin with anomaly detection - tracks volume data for monitored tokens, detects volume spikes/anomalies using statistical methods (z-score, rolling averages), and persists to the HistoricalVolume ORM model. Also implements the Event Persistence Pipeline that bridges ALL Stage 1 detector dataclasses (DetectedListing, DetectedDelisting, TradingPairChange) to their corresponding PostgreSQL ORM models (ExchangeListing, Event, Token).",
+  "status": "completed",
+  "steps": [
+    "Create src/hermes/plugins/volume_collector/__init__.py with VolumeCollectorPlugin extending HermesPlugin. Monitors volume for tracked tokens on configurable intervals.",
+    "Create src/hermes/plugins/volume_collector/models.py with dataclass models: VolumeDataPoint (exchange, pair, volume, volume_usd, trade_count, timestamp), VolumeAnomaly (pair, exchange, anomaly_type, z_score, baseline_volume, current_volume, detected_at). Follow the dataclass pattern from exchange_monitor/models.py.",
+    "Create src/hermes/plugins/volume_collector/collector.py with VolumeCollector class that: (a) uses CCXT fetch_ticker() to get 24h volume, (b) calculates rolling average volume, (c) detects anomalies when current volume exceeds N standard deviations from the rolling mean (configurable threshold, default 2.0). All pure Python math - NO LLM needed.",
+    "Create src/hermes/plugins/volume_collector/scheduler.py with VolumeScheduler that runs volume checks at configurable intervals for all tracked pairs. Uses the same RateLimiter + asyncio task loop pattern.",
+    "Create src/hermes/plugins/volume_collector/persistence.py that persists VolumeDataPoint entries to the HistoricalVolume ORM model in src/hermes/database/models.py.",
+    "Create src/hermes/plugins/event_persistence/__init__.py with EventPersistencePlugin extending HermesPlugin. This plugin registers callbacks on the exchange monitor and converts detector dataclasses to ORM models.",
+    "Create src/hermes/plugins/event_persistence/pipeline.py with EventPipeline class that: (a) converts DetectedListing to Token + ExchangeListing + Event ORM records, (b) converts DetectedDelisting to Event records (marks ExchangeListing as inactive), (c) converts TradingPairChange to Event records. Uses get_session() from src/hermes/database/session.py.",
+    "Update src/hermes/core/config.py to add volume_collector_enabled: bool = True, volume_check_interval_seconds: int = 3600, volume_anomaly_threshold: float = 2.0 settings.",
+    "Create tests/plugins/test_volume_collector.py with tests: volume fetching with mocked CCXT, anomaly detection math (z-score calculation), scheduler logic, persistence mapping, plugin lifecycle.",
+    "Create tests/plugins/test_event_persistence.py with tests: listing-to-ORM conversion, delisting marks inactive, change creates event, pipeline handles missing token (creates new one), error handling on DB failure."
+  ],
+  "acceptance_criteria": [
+    "All new .py files parse cleanly with ast.parse()",
+    "VolumeCollectorPlugin extends HermesPlugin and implements all abstract methods",
+    "VolumeCollector uses deterministic z-score math for anomaly detection (no LLM calls)",
+    "EventPersistencePlugin bridges ALL three detector dataclasses to ORM models",
+    "DetectedListing creates Token + ExchangeListing + Event records",
+    "DetectedDelisting marks ExchangeListing as inactive and creates Event record",
+    "TradingPairChange creates Event record with change details",
+    "Tests cover all conversion paths and edge cases",
+    "Config settings added for volume collector"
+  ],
+  "verification": [
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src/hermes/plugins/volume_collector').rglob('*.py')]\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src/hermes/plugins/event_persistence').rglob('*.py')]\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests/plugins').rglob('test_volume*.py')]\"",
+    "python3 -c \"import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests/plugins').rglob('test_event*.py')]\"",
+    "python3 -c \"import ast; ast.parse(open('src/hermes/core/config.py').read())\""
+  ],
+  "blocked_reason": null,
+  "findings": "All files parse cleanly with ast.parse(). Volume collector uses pure Python math (z-score) with collections.deque for rolling window. Event persistence pipeline uses get_session() context manager pattern. Config settings added to Settings class with HERMES_ prefix."
+}

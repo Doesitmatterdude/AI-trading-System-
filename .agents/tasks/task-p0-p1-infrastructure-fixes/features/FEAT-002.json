@@ -1,0 +1,55 @@
+{
+  "id": "FEAT-002",
+  "type": "fix",
+  "description": "Implement all P0 infrastructure fixes: config caching, database connection singleton, structured logging, replace asserts, content validation, persistent collector state, parallel exchange collection, and Alembic migration setup.",
+  "status": "completed",
+  "steps": [
+    "STEP 1 - Cache configuration (src/hermes/core/config.py): Add @lru_cache decorator to get_settings() so it returns a singleton. Import functools.lru_cache. The current implementation creates a new Settings() instance on every call which parses .env each time.",
+
+    "STEP 2 - Fix database connection lifecycle (src/hermes/database/session.py): Implement a module-level singleton pattern for AsyncEngine. Add _engine: AsyncEngine | None = None at module level. Add get_engine() that creates the engine once and caches it. Add get_session_factory() that creates the session factory once. Modify get_session() to use the singleton instead of creating a new engine every time. Add async def dispose_engine() for shutdown cleanup. The current code creates a NEW engine every time get_session(None) is called.",
+
+    "STEP 3 - Implement structured logging (src/hermes/core/logging.py - NEW FILE): Create structlog configuration module. Configure structlog with processors: add_log_level, TimeStamper(fmt='iso'), StackInfoRenderer, format_exc_info, JSONRenderer for production / ConsoleRenderer for dev. Create configure_logging(level: str, format: str) function. Support contextual metadata binding: exchange_id, event_id, worker, plugin, correlation_id. Export get_logger() that returns a structlog.BoundLogger.",
+
+    "STEP 4 - Replace assert statements (src/hermes/plugins/research_engine/__init__.py): Replace all 5 assert statements in submit_event() method with explicit RuntimeError raises. Pattern: change 'assert self._validator is not None' to 'if self._validator is None: raise RuntimeError(\"Validator not initialized. Call initialize() first.\")'. Do this for _validator, _quality_checker, _persistence, _snapshot_collector, _feature_engineer. Also replace the 'assert self._backfill_engine is not None' in get_backfill_status() and 'assert self._search_engine is not None' in search() and 'assert self._snapshot_collector is not None' in _snapshot_loop().",
+
+    "STEP 5 - Add content validation (src/hermes/plugins/research_engine/validation.py): Add a validate_content() method to DataValidator that compares actual field values between events - not just source counts. Compare key fields like title, event_date, description, token_symbol. Calculate a content_match_score as ratio of matching fields. If content_match_score >= 0.8, mark as validated. If content_match_score < 0.5, mark as needs_review with discrepancies listed. Add a ContentValidationResult dataclass to hold per-field comparison results.",
+
+    "STEP 6 - Implement persistent collector state (src/hermes/plugins/exchange_monitor/detector.py): Add methods to serialize/deserialize _previous_snapshots to/from JSON file for restart persistence. Add save_state(path: Path) and load_state(path: Path) async methods. save_state serializes snapshots as JSON (markets dict, fetched_at ISO string). load_state deserializes and restores _previous_snapshots. Call save_state after every detect_changes_for_exchange update. Make the state_path configurable via __init__.",
+
+    "STEP 7 - Implement parallel exchange collection (src/hermes/plugins/exchange_monitor/scheduler.py): Replace the sequential 'for exchange_id in self._exchange_ids' loop in run_once() with asyncio.gather using a semaphore for controlled concurrency. Add max_concurrent_exchanges: int = 5 parameter to MonitorScheduler.__init__(). Create an asyncio.Semaphore in __init__. Create a _collect_exchange(exchange_id) method that acquires semaphore, then rate limiter, then calls _check_exchange_with_backoff. In run_once(), use asyncio.gather(*[self._collect_exchange(eid) for eid in self._exchange_ids]) to run in parallel.",
+
+    "STEP 8 - Alembic migration setup: Create alembic.ini at project root with sqlalchemy.url pointing to settings, script_location = src/hermes/database/migrations. Create src/hermes/database/migrations/env.py with async migration runner using asyncpg, importing Base.metadata from hermes.database.models. Create src/hermes/database/migrations/script.py.mako template. Create src/hermes/database/migrations/versions/ directory with empty __init__.py. Create src/hermes/database/migrations/versions/001_initial_schema.py as the baseline migration that creates all existing tables from models.py (use op.create_table with columns matching the current SQLAlchemy models).",
+
+    "STEP 9 - Update src/hermes/core/__init__.py to export the new logging module. Update src/hermes/database/__init__.py to export new session helpers (get_engine, get_session_factory, dispose_engine).",
+
+    "STEP 10 - Create comprehensive tests: tests/test_config_cache.py testing that get_settings() returns same instance. tests/test_database_session.py testing singleton engine and session factory. tests/test_logging.py testing structlog configuration. tests/test_validation_content.py testing content validation logic. tests/test_detector_persistence.py testing save/load state. tests/test_parallel_scheduler.py testing semaphore-based parallel collection. All tests follow the existing pattern: run_async() helper, mock external deps, no real DB/network calls."
+  ],
+  "acceptance_criteria": [
+    "get_settings() returns the same Settings instance on repeated calls (lru_cache)",
+    "Database session module has singleton engine pattern - no engine recreation in get_session()",
+    "src/hermes/core/logging.py exists with structlog configuration and get_logger()",
+    "Zero assert statements remain in src/hermes/plugins/research_engine/__init__.py - all replaced with RuntimeError",
+    "DataValidator has validate_content() method that compares actual field values",
+    "ListingDetector has save_state() and load_state() methods for restart persistence",
+    "MonitorScheduler.run_once() uses asyncio.gather with semaphore for parallel collection",
+    "Alembic configuration exists: alembic.ini, env.py, script.py.mako, versions/001_initial_schema.py",
+    "All new and modified .py files pass AST validation",
+    "Test files exist for all new functionality"
+  ],
+  "verification": [
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\" succeeds",
+    "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\" succeeds",
+    "grep -c 'lru_cache' src/hermes/core/config.py returns 1 or more",
+    "grep -c 'assert ' src/hermes/plugins/research_engine/__init__.py returns 0",
+    "test -f src/hermes/core/logging.py",
+    "test -f alembic.ini",
+    "test -f src/hermes/database/migrations/env.py",
+    "test -f src/hermes/database/migrations/versions/001_initial_schema.py",
+    "grep -c 'asyncio.gather' src/hermes/plugins/exchange_monitor/scheduler.py returns 1 or more",
+    "grep -c 'Semaphore' src/hermes/plugins/exchange_monitor/scheduler.py returns 1 or more",
+    "grep -c 'save_state\\|load_state' src/hermes/plugins/exchange_monitor/detector.py returns 2 or more",
+    "grep -c 'validate_content' src/hermes/plugins/research_engine/validation.py returns 1 or more"
+  ],
+  "blocked_reason": null,
+  "findings": "All 10 steps completed successfully. Key implementation details: (1) Config uses functools.lru_cache(maxsize=1) for singleton. (2) Database session uses module-level _engine/_session_factory globals with get_engine()/get_session_factory()/dispose_engine(). (3) Structured logging uses structlog with JSON/console renderer switch. (4) All 8 assert statements replaced with RuntimeError raises. (5) ContentValidationResult dataclass added with validate_content() comparing title, event_date, description, token_symbol fields. (6) Detector persistence uses json.dumps/loads with ISO timestamps, save_state called after every detect_changes_for_exchange. (7) Parallel scheduler uses asyncio.Semaphore + asyncio.gather with _collect_exchange() method. (8) Alembic migration baseline covers all 12 original tables. All AST validations pass."
+}

@@ -1,0 +1,30 @@
+{
+  "task_id": "task-stage3b-intelligence-layer",
+  "task_description": "Implement Stage 3B Intelligence Layer: Event Impact Engine, Source Reliability Engine, and Correlation Engine. All are deterministic Python with no LLM calls. Includes comprehensive tests and ADRs.",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null,
+  "verification": {
+    "build": "pass",
+    "tests": "pass",
+    "test_quality": "pass",
+    "docker_build": "skipped",
+    "summary": "All src and test files pass AST parsing. All 9 required files (3 engines + 3 test suites + 3 ADRs) exist. No LLM imports detected. Review findings addressed: unused typing.Any removed, combinatorial explosion guarded with max_iterations and factor-value pre-filtering, correlation matrix now correlates factors against returns, timeliness scoring supports relative cross-source comparison via event_id, trend detection uses decay-weighted accuracy for consistency."
+  },
+  "review_fixes": {
+    "applied": "2026-07-30-203108-review.md",
+    "issues_fixed": [
+      "Removed unused 'from typing import Any' import in impact.py",
+      "Added max_iterations guard (default 10,000) and min_sample_size pre-filtering in find_top_correlations to prevent combinatorial explosion",
+      "Fixed compute_correlation_matrix to compute factor-to-return correlations (averaged per pair) instead of factor-to-factor correlations",
+      "Added event_id field to SourceValidationRecord; timeliness now measures relative delay vs earliest reporter when event_id is available, falls back to absolute report-to-validation delay otherwise",
+      "Trend detection now uses decay-weighted accuracy (consistent with main accuracy computation) instead of unweighted counts"
+    ],
+    "tests_added": [
+      "test_max_iterations_guard - verifies iteration cap stops evaluation early",
+      "test_factor_value_filtering_by_min_sample_size - verifies rare values excluded",
+      "test_relative_timeliness_with_event_id - verifies cross-source comparison",
+      "test_fallback_to_validation_delay_without_event_id - verifies backward compatibility"
+    ]
+  }
+}

@@ -1,4 +1,11 @@
-version: "3.9"
+# Hermes Crypto Intelligence Platform
+#
+# `docker compose up` works on a fresh clone: .env is optional (TD-08) and the
+# `migrate` service brings the schema to head before `app` starts. The obsolete
+# top-level `version:` key is gone (TD-17).
+#
+# Requires Docker Compose v2.24 or newer for `env_file: required: false`.
+# Check with `docker compose version`.
 
 services:
   postgres:
@@ -33,24 +40,61 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # One-shot schema migration. `app` waits for this to exit 0, so the
+  # application can never start against an empty or stale schema.
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: hermes-migrate
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Service names, not localhost: these override anything in .env.
+      HERMES_DATABASE_URL: >-
+        postgresql+asyncpg://${POSTGRES_USER:-hermes}:${POSTGRES_PASSWORD:-hermes}@postgres:5432/${POSTGRES_DB:-hermes}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["alembic"]
+    command: ["upgrade", "head"]
+    restart: "no"
+
   app:
     build:
       context: .
       dockerfile: docker/Dockerfile
     container_name: hermes-app
+    # Optional so a fresh clone works without `cp .env.example .env`; the
+    # defaults in hermes.core.config.Settings and the overrides below are
+    # sufficient to run.
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      HERMES_DATABASE_URL: >-
+        postgresql+asyncpg://${POSTGRES_USER:-hermes}:${POSTGRES_PASSWORD:-hermes}@postgres:5432/${POSTGRES_DB:-hermes}
+      HERMES_REDIS_URL: redis://redis:6379/0
+    # The composition root. Without a subcommand the CLI prints help and exits 1.
+    command: ["run", "--exchanges", "binance"]
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
     volumes:
       - ./src:/app/src
+      # Detector checkpoints must outlive the container, or every restart
+      # re-baselines and loses whatever changed while it was down (TD-19).
+      - hermes_state:/app/var
     restart: unless-stopped
 
 volumes:
   postgres_data:
   redis_data:
+  hermes_state:

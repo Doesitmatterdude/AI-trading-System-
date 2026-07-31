@@ -114,8 +114,7 @@ def get_exchange_config(exchange_id: str) -> ExchangeConfig:
     """
     if exchange_id not in SUPPORTED_EXCHANGES:
         raise ValueError(
-            f"Unsupported exchange: {exchange_id}. "
-            f"Supported: {get_supported_exchange_ids()}"
+            f"Unsupported exchange: {exchange_id}. " f"Supported: {get_supported_exchange_ids()}"
         )
     return SUPPORTED_EXCHANGES[exchange_id]
 
@@ -191,7 +190,7 @@ async def fetch_markets_with_retry(
         except Exception as e:
             last_exception = e
             if attempt < config.max_retries - 1:
-                delay = base_delay * (2 ** attempt)
+                delay = base_delay * (2**attempt)
                 logger.warning(
                     "Attempt %d/%d failed for %s: %s. Retrying in %.1fs",
                     attempt + 1,

@@ -24,9 +24,7 @@ class RateLimiter:
     time window to avoid exchange API bans.
     """
 
-    def __init__(
-        self, max_calls: int = 10, period_seconds: float = 60.0
-    ) -> None:
+    def __init__(self, max_calls: int = 10, period_seconds: float = 60.0) -> None:
         """Initialize the rate limiter.
 
         Args:
@@ -42,10 +40,7 @@ class RateLimiter:
         while True:
             now = time.monotonic()
             # Remove expired entries
-            self._calls = [
-                t for t in self._calls
-                if now - t < self._period_seconds
-            ]
+            self._calls = [t for t in self._calls if now - t < self._period_seconds]
             if len(self._calls) < self._max_calls:
                 self._calls.append(now)
                 return
@@ -73,6 +68,7 @@ class MonitorScheduler:
         rate_limit_calls: int = 10,
         rate_limit_period: float = 60.0,
         exchange_ids: list[str] | None = None,
+        max_concurrent_exchanges: int = 5,
     ) -> None:
         """Initialize the scheduler.
 
@@ -82,11 +78,15 @@ class MonitorScheduler:
             rate_limit_calls: Max exchange API calls per rate limit period.
             rate_limit_period: Rate limit period in seconds.
             exchange_ids: Exchanges to monitor. Defaults to all supported.
+            max_concurrent_exchanges: Maximum number of exchanges to check
+                concurrently (default 5). Controls parallelism via semaphore.
         """
         self._detector = detector or ListingDetector()
         self._interval_seconds = interval_seconds
         self._rate_limiter = RateLimiter(rate_limit_calls, rate_limit_period)
         self._exchange_ids = exchange_ids or get_supported_exchange_ids()
+        self._max_concurrent_exchanges = max_concurrent_exchanges
+        self._semaphore = asyncio.Semaphore(max_concurrent_exchanges)
         self._running = False
         self._consecutive_failures: dict[str, int] = {}
         self._task: asyncio.Task[None] | None = None
@@ -152,6 +152,9 @@ class MonitorScheduler:
     ]:
         """Run a single detection cycle across all configured exchanges.
 
+        Uses asyncio.gather with a semaphore for controlled parallel
+        collection across exchanges.
+
         Returns:
             Dict mapping exchange_id to (listings, delistings, changes) tuple.
         """
@@ -164,23 +167,45 @@ class MonitorScheduler:
             ],
         ] = {}
 
-        for exchange_id in self._exchange_ids:
-            await self._rate_limiter.acquire()
-            try:
-                result = await self._check_exchange_with_backoff(exchange_id)
-                results[exchange_id] = result
-                # Reset failure counter on success
-                self._consecutive_failures[exchange_id] = 0
-            except Exception as e:
-                logger.error(
-                    "Unhandled error checking %s: %s", exchange_id, str(e)
-                )
-                results[exchange_id] = ([], [], [])
+        # Collect all exchanges in parallel with semaphore-limited concurrency
+        gathered = await asyncio.gather(
+            *[self._collect_exchange(eid) for eid in self._exchange_ids]
+        )
+
+        for exchange_id, result in zip(self._exchange_ids, gathered):
+            results[exchange_id] = result
 
         # Fire callbacks
         await self._fire_callbacks(results)
 
         return results
+
+    async def _collect_exchange(self, exchange_id: str) -> tuple[
+        list[DetectedListing],
+        list[DetectedDelisting],
+        list[TradingPairChange],
+    ]:
+        """Collect data for a single exchange with semaphore and rate limiting.
+
+        Acquires the concurrency semaphore, then the rate limiter, then
+        calls _check_exchange_with_backoff.
+
+        Args:
+            exchange_id: The exchange to collect from.
+
+        Returns:
+            Tuple of (listings, delistings, changes).
+        """
+        async with self._semaphore:
+            await self._rate_limiter.acquire()
+            try:
+                result = await self._check_exchange_with_backoff(exchange_id)
+                # Reset failure counter on success
+                self._consecutive_failures[exchange_id] = 0
+                return result
+            except Exception as e:
+                logger.error("Unhandled error checking %s: %s", exchange_id, str(e))
+                return ([], [], [])
 
     async def _run_loop(self) -> None:
         """Internal loop that runs detection cycles."""
@@ -198,9 +223,7 @@ class MonitorScheduler:
             except asyncio.CancelledError:
                 break
 
-    async def _check_exchange_with_backoff(
-        self, exchange_id: str
-    ) -> tuple[
+    async def _check_exchange_with_backoff(self, exchange_id: str) -> tuple[
         list[DetectedListing],
         list[DetectedDelisting],
         list[TradingPairChange],

@@ -1,0 +1,30 @@
+{
+  "project_type": "Python FastAPI crypto intelligence platform (Hermes)",
+  "language": "Python 3.12",
+  "build_system": "setuptools with pyproject.toml, no Makefile",
+  "test_framework": "pytest with pytest-asyncio, mocking via unittest.mock",
+  "build_command": "python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+  "test_command": "python3 -m pytest tests/ -x -q 2>/dev/null || python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]; print('AST validation passed')\"",
+  "verification_instructions": "1. AST-parse all src/ and tests/ Python files. 2. Run ruff check if available. 3. Run mypy if available. 4. Run pytest if available.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "pip install -e '.[dev]' (may fail in sandbox - use AST validation as fallback)",
+  "environment_constraints": "Open internet available but PyPI may be blocked. Use AST validation if pip unavailable. Do NOT modify existing files (architecture freeze).",
+  "contribution_requirements": "Architecture freeze: do NOT modify existing files. Build new modules only. NO LLM calls in research engine modules. Use stdlib dataclasses. Use structlog via get_logger(module=...). Full type hints required.",
+  "key_patterns": "All research engine modules use: stdlib dataclasses for models, structlog get_logger(module='name'), class-based engines with __init__ accepting dependencies, no LLM calls, log2 scaling for sample-size confidence (min(1.0, log2(n+1)/log2(100))). Tests use unittest.mock, pytest fixtures, AST scan to verify no LLM imports. Test file naming: tests/plugins/test_<name>.py",
+  "relevant_files": [
+    "src/hermes/plugins/research_engine/scenario.py (NEW - to create)",
+    "tests/plugins/test_scenario_engine.py (NEW - to create)",
+    "docs/adr/ADR-015-scenario-engine.md (NEW - to create)",
+    "src/hermes/plugins/research_engine/similarity.py (pattern reference - SimilarEvent, ProbabilityDistribution, SimilarityEngine)",
+    "src/hermes/plugins/research_engine/regime.py (pattern reference - MarketRegime, MarketRegimeEngine)",
+    "src/hermes/plugins/research_engine/confidence.py (pattern reference - ConfidenceEngine, ConfidenceAssessment)",
+    "src/hermes/plugins/research_engine/impact.py (pattern reference - EventImpactEngine, EventImpactProfile, HistoricalOutcome)",
+    "src/hermes/plugins/research_engine/correlation.py (pattern reference - CorrelationEngine, CorrelationResult, CorrelationEvent)",
+    "src/hermes/plugins/research_engine/explainability.py (pattern reference - ExplanationBuilder, Explanation)",
+    "src/hermes/plugins/research_engine/replay.py (pattern reference - HistoricalReplayEvent, ReplayEngine)",
+    "src/hermes/plugins/research_engine/models.py (EventCategory, FeatureVector, MarketContext, ResearchEvent)",
+    "src/hermes/core/logging.py (get_logger)",
+    "tests/plugins/test_replay_engine.py (test pattern reference)"
+  ],
+  "directory_structure": "src/hermes/plugins/research_engine/ contains all engine modules. tests/plugins/ contains test files. docs/adr/ contains ADR documents."
+}

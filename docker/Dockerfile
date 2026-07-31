@@ -17,11 +17,16 @@ WORKDIR /app
 
 # Copy project files
 COPY pyproject.toml .
+COPY alembic.ini .
 COPY src/ src/
 
 # Install the package
 RUN pip install --upgrade pip && \
     pip install -e .
 
-# Default entrypoint
+# Writable location for detector checkpoints; bind a volume here in compose so
+# state survives a container restart.
+RUN mkdir -p /app/var/hermes
+
+# Default entrypoint. The `migrate` compose service overrides it with alembic.
 ENTRYPOINT ["python", "-m", "hermes"]

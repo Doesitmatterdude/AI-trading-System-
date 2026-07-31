@@ -5,8 +5,14 @@ known markets to identify new listings, delistings, and trading pair changes.
 This is a NO LLM zone - purely deterministic logic.
 """
 
+import asyncio
+import contextlib
+import json
 import logging
+import os
+import tempfile
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from .exchanges import (
@@ -33,18 +39,23 @@ class ListingDetector:
     a previously stored snapshot to identify changes.
     """
 
-    def __init__(self) -> None:
-        """Initialize the listing detector."""
+    def __init__(self, state_path: Path | None = None) -> None:
+        """Initialize the listing detector.
+
+        Args:
+            state_path: Optional path to a JSON file for persisting
+                snapshot state across restarts. If None, state is
+                only kept in memory.
+        """
         self._previous_snapshots: dict[str, ExchangeMarketSnapshot] = {}
+        self._state_path = state_path
 
     @property
     def previous_snapshots(self) -> dict[str, ExchangeMarketSnapshot]:
         """Access the stored previous snapshots."""
         return self._previous_snapshots
 
-    def set_previous_snapshot(
-        self, exchange_id: str, snapshot: ExchangeMarketSnapshot
-    ) -> None:
+    def set_previous_snapshot(self, exchange_id: str, snapshot: ExchangeMarketSnapshot) -> None:
         """Store a snapshot for future comparison.
 
         Args:
@@ -52,6 +63,129 @@ class ListingDetector:
             snapshot: The market snapshot to store.
         """
         self._previous_snapshots[exchange_id] = snapshot
+
+    async def save_state(self, path: Path | None = None) -> None:
+        """Atomically serialize current snapshots to a JSON file.
+
+        Writes the _previous_snapshots dict as JSON with markets data
+        and fetched_at ISO timestamps.
+
+        The write is atomic and does not block the event loop: the payload is
+        serialized and written to a temporary file in the target's own
+        directory, fsynced, and then moved over the target with
+        ``os.replace()`` -- all inside ``asyncio.to_thread``. A crash therefore
+        leaves either the previous complete state file or the new one, never a
+        truncated one that ``load_state`` cannot parse.
+
+        Args:
+            path: Path to write state to. Falls back to self._state_path.
+        """
+        target_path = path or self._state_path
+        if target_path is None:
+            return
+
+        # Snapshot the dict before handing work to the thread so a concurrent
+        # detection cycle cannot mutate it mid-serialization.
+        snapshots = dict(self._previous_snapshots)
+
+        await asyncio.to_thread(self._write_state_file, target_path, snapshots)
+        logger.debug("Saved detector state to %s", target_path)
+
+    @staticmethod
+    def _write_state_file(
+        target_path: Path,
+        snapshots: dict[str, ExchangeMarketSnapshot],
+    ) -> None:
+        """Serialize snapshots and replace ``target_path`` atomically.
+
+        Runs on a worker thread (see :meth:`save_state`); every call here is
+        deliberately blocking.
+
+        Args:
+            target_path: Final destination of the state file.
+            snapshots: Snapshots to serialize, keyed by exchange id.
+        """
+        state: dict[str, Any] = {}
+        for exchange_id, snapshot in snapshots.items():
+            state[exchange_id] = {
+                "exchange": snapshot.exchange,
+                "markets": snapshot.markets,
+                "fetched_at": snapshot.fetched_at.isoformat(),
+                "market_count": snapshot.market_count,
+            }
+
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(state, indent=2)
+
+        # The temporary file must live in the target's directory: os.replace()
+        # is only atomic within a single filesystem.
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(target_path.parent),
+            prefix=f".{target_path.name}.",
+            suffix=".tmp",
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_name, target_path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_name)
+            raise
+
+    async def load_state(self, path: Path | None = None) -> None:
+        """Deserialize snapshots from a JSON file to restore state.
+
+        Reads a previously saved state file and restores
+        _previous_snapshots for continuity across restarts.
+
+        Args:
+            path: Path to read state from. Falls back to self._state_path.
+        """
+        target_path = path or self._state_path
+        if target_path is None:
+            return
+
+        if not target_path.exists():
+            logger.debug("No state file found at %s", target_path)
+            return
+
+        try:
+            raw = await asyncio.to_thread(self._read_state_file, target_path)
+            for exchange_id, data in raw.items():
+                fetched_at = datetime.fromisoformat(data["fetched_at"])
+                snapshot = ExchangeMarketSnapshot(
+                    exchange=data["exchange"],
+                    markets=data["markets"],
+                    fetched_at=fetched_at,
+                    market_count=data.get("market_count", len(data["markets"])),
+                )
+                self._previous_snapshots[exchange_id] = snapshot
+            logger.info(
+                "Loaded detector state: %d exchanges from %s",
+                len(self._previous_snapshots),
+                target_path,
+            )
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
+            logger.error("Failed to load state from %s: %s", target_path, e)
+
+    @staticmethod
+    def _read_state_file(target_path: Path) -> dict[str, Any]:
+        """Read and parse the state file.
+
+        Runs on a worker thread (see :meth:`load_state`); the read is
+        deliberately blocking.
+
+        Args:
+            target_path: State file to read.
+
+        Returns:
+            The parsed state mapping.
+        """
+        parsed: dict[str, Any] = json.loads(target_path.read_text(encoding="utf-8"))
+        return parsed
 
     def compare_markets(
         self,
@@ -78,9 +212,7 @@ class ListingDetector:
         new_listings: list[DetectedListing] = []
         for symbol in sorted(new_symbols):
             market_data = current_markets[symbol]
-            listing = self._create_listing_from_market(
-                exchange_id, symbol, market_data, now
-            )
+            listing = self._create_listing_from_market(exchange_id, symbol, market_data, now)
             if listing is not None:
                 new_listings.append(listing)
 
@@ -89,9 +221,7 @@ class ListingDetector:
         delistings: list[DetectedDelisting] = []
         for symbol in sorted(removed_symbols):
             market_data = previous_markets[symbol]
-            delisting = self._create_delisting_from_market(
-                exchange_id, symbol, market_data, now
-            )
+            delisting = self._create_delisting_from_market(exchange_id, symbol, market_data, now)
             if delisting is not None:
                 delistings.append(delisting)
 
@@ -105,23 +235,15 @@ class ListingDetector:
             changes.extend(pair_changes)
 
         if new_listings:
-            logger.info(
-                "Detected %d new listing(s) on %s", len(new_listings), exchange_id
-            )
+            logger.info("Detected %d new listing(s) on %s", len(new_listings), exchange_id)
         if delistings:
-            logger.info(
-                "Detected %d delisting(s) on %s", len(delistings), exchange_id
-            )
+            logger.info("Detected %d delisting(s) on %s", len(delistings), exchange_id)
         if changes:
-            logger.info(
-                "Detected %d trading pair change(s) on %s", len(changes), exchange_id
-            )
+            logger.info("Detected %d trading pair change(s) on %s", len(changes), exchange_id)
 
         return new_listings, delistings, changes
 
-    async def fetch_exchange_snapshot(
-        self, exchange_id: str
-    ) -> ExchangeMarketSnapshot:
+    async def fetch_exchange_snapshot(self, exchange_id: str) -> ExchangeMarketSnapshot:
         """Fetch current markets from an exchange via CCXT.
 
         Args:
@@ -144,9 +266,7 @@ class ListingDetector:
                 markets=markets,
                 fetched_at=datetime.now(UTC),
             )
-            logger.debug(
-                "Fetched %d markets from %s", snapshot.market_count, exchange_id
-            )
+            logger.debug("Fetched %d markets from %s", snapshot.market_count, exchange_id)
             return snapshot
         finally:
             await close_exchange_instance(exchange)
@@ -177,6 +297,7 @@ class ListingDetector:
                 current_snapshot.market_count,
             )
             self._previous_snapshots[exchange_id] = current_snapshot
+            await self.save_state()
             return [], [], []
 
         # Compare and detect changes
@@ -188,6 +309,7 @@ class ListingDetector:
 
         # Update stored snapshot
         self._previous_snapshots[exchange_id] = current_snapshot
+        await self.save_state()
 
         return new_listings, delistings, changes
 
@@ -224,16 +346,12 @@ class ListingDetector:
                 result = await self.detect_changes_for_exchange(exchange_id)
                 results[exchange_id] = result
             except Exception as e:
-                logger.error(
-                    "Failed to detect changes for %s: %s", exchange_id, str(e)
-                )
+                logger.error("Failed to detect changes for %s: %s", exchange_id, str(e))
                 results[exchange_id] = ([], [], [])
 
         return results
 
-    def _parse_raw_markets(
-        self, raw_markets: list[dict[str, Any]]
-    ) -> dict[str, dict[str, Any]]:
+    def _parse_raw_markets(self, raw_markets: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         """Parse CCXT raw market list into a symbol-keyed dict.
 
         Args:

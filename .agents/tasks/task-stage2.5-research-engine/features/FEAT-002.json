@@ -1,0 +1,45 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Implement the database schema layer: add all 14 new ORM models to the existing models.py, create the research engine dataclass models, and add configuration settings. This builds the foundation for all other components.",
+  "status": "completed",
+  "steps": [
+    "1. Extend src/hermes/database/models.py with 14 new SQLAlchemy 2.0 ORM models following the existing TimestampMixin + Mapped[] pattern. Use UUID primary keys (postgresql.UUID type) for all new tables. Every table includes: id (UUID PK), created_at, updated_at, source (String), confidence (Numeric 5,4), validation_status (String). Tables to add:",
+    "   - HistoricalEvent: event_type, token_symbol, title, description, event_date, raw_data (JSONB), version (Integer for history tracking)",
+    "   - HistoricalListing: exchange, trading_pair, token_symbol, announcement_time, trading_start, market_cap, fdv, circulating_supply, opening_price, highest_price, lowest_price, closing_price, price_15m/30m/1h/4h/24h/7d/30d/90d, trading_volume, max_drawdown, max_rally",
+    "   - HistoricalDelisting: exchange, trading_pair, token_symbol, announcement_time, delisting_date, reason, last_price",
+    "   - HistoricalUnlock: token_symbol, unlock_date, unlock_amount, unlock_percentage, investor_type (VC/Foundation/Team/Community/Treasury), price_before, price_after",
+    "   - HistoricalBurn: token_symbol, burn_date, burn_amount, burn_percentage, supply_reduction, price_impact",
+    "   - HistoricalMainnet: token_symbol, launch_date, network, gas_token, tps, validators, price_impact",
+    "   - HistoricalPartnership: token_symbol, partner, industry, announcement_date, expected_impact, price_change",
+    "   - HistoricalGovernance: token_symbol, proposal_title, proposal_type, status, voting_start, voting_end, result, price_impact",
+    "   - HistoricalPriceSnapshot: token_symbol, exchange, timestamp, open, high, low, close, volume, timeframe",
+    "   - HistoricalVolumeSnapshot: token_symbol, exchange, timestamp, volume_24h, volume_change_pct, trade_count",
+    "   - HistoricalMarketSnapshot: snapshot_time, btc_price, eth_price, total_market_cap, btc_dominance, fear_greed_index, funding_rates (JSONB), open_interest, stablecoin_market_cap, average_funding, volatility, total_volume, btc_trend, eth_trend, altcoin_trend",
+    "   - HistoricalEventFeature: event_id (FK to HistoricalEvent UUID), days_since_launch, market_cap_category, fdv_ratio, liquidity_score, exchange_tier, btc_trend, volume_change, volatility, event_type, sector, blockchain, community_score, developer_activity",
+    "   - HistoricalEventLabel: event_id (FK to HistoricalEvent UUID), label_type, label_value, timeframe, actual_price_change, actual_volume_change",
+    "   - HistoricalBackfillStatus: task_name, exchange, event_type, start_date, end_date, last_processed_date, total_records, processed_records, status (pending/running/paused/completed/failed), error_message, resumed_count",
+    "2. Add appropriate indexes: composite indexes on (exchange, token_symbol), (event_type, event_date), (validation_status), and UniqueConstraints to prevent duplicate records",
+    "3. Create src/hermes/plugins/research_engine/ directory structure with __init__.py",
+    "4. Create src/hermes/plugins/research_engine/models.py with stdlib dataclass event models (following the pattern in exchange_monitor/models.py): ResearchEvent, MarketContext, BackfillTask, ValidationResult, FeatureVector, SearchQuery, SearchResult. Use StrEnum for EventCategory covering all 18 event types from the spec.",
+    "5. Add research engine config entries to src/hermes/core/config.py: research_engine_enabled, research_backfill_batch_size, research_validation_min_sources, research_snapshot_interval_seconds"
+  ],
+  "acceptance_criteria": [
+    "All 14 new ORM model classes exist in src/hermes/database/models.py with UUID primary keys",
+    "Every new table has: id, created_at, updated_at, source, confidence, validation_status columns",
+    "HistoricalMarketSnapshot has all 15 fields from the spec (BTC price through altcoin trend)",
+    "HistoricalListing has all timeframe price columns (15m through 90d)",
+    "HistoricalBackfillStatus has status tracking with resumed_count",
+    "src/hermes/plugins/research_engine/__init__.py exists",
+    "src/hermes/plugins/research_engine/models.py exists with dataclass models and EventCategory StrEnum covering all 18 event types",
+    "Config entries added with HERMES_ prefix",
+    "All existing models remain unchanged (no breaking modifications)",
+    "AST validation passes for all modified files"
+  ],
+  "verification": [
+    "Run: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]\"",
+    "Run: python3 -c \"import ast, sys, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('tests').rglob('*.py')]\""
+  ],
+  "blocked_reason": null,
+  "findings": "All 14 ORM models added successfully with UUID PKs. ResearchBaseMixin introduced to DRY common fields (source, confidence, validation_status). Float import removed as unused. AST validation passes for both src/ and tests/. Existing 12 models remain untouched."
+}

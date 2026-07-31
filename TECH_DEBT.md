@@ -1,7 +1,9 @@
 # Technical Debt Register
 
 Produced by MILESTONE 1: REALITY CHECK on branch `milestone1-reality-check`
-(branched from `feature/stage4a-llm-foundation`).
+(branched from `feature/stage4a-llm-foundation`), and updated by MILESTONE 1
+PHASE 1 on branch `milestone1-composition-root`, which fixed TD-01, TD-08, TD-10,
+TD-12, TD-17 and TD-19 and added the TD-20 decision record.
 
 Every item below was either verified directly in the sandbox or is carried over
 from the milestone briefing and confirmed against the code. Severity is
@@ -12,36 +14,45 @@ Per the milestone's freeze, **only P0 and P1 items discovered with a concrete
 reproduction were fixed.** Everything else is documented, not touched. P2 items
 were deliberately not fixed.
 
-19 items: 2 P0 (1 fixed, 1 deferred), 9 P1 (1 fixed, 8 deferred), 8 P2 (all
-deferred).
+20 items: 2 P0 (both fixed), 9 P1 (5 fixed, 4 deferred), 8 P2 (2 fixed, 6
+deferred), plus 1 decision record.
+
+Phase 1 lifted the architecture freeze for TD-01 specifically, because the
+milestone's own success criteria are unverifiable without it: with no code path
+from a collector to PostgreSQL, "24-hour live collection", "database verification"
+and "checkpoint recovery verified" cannot be evaluated at all. TD-19, TD-12 and
+TD-08 were fixed in the same pass because each of them independently blocks one of
+those criteria.
 
 | ID | Severity | Status | Summary |
 |----|----------|--------|---------|
-| [TD-01](#td-01) | P0 | DEFERRED | No composition root: nothing wires collectors to the database |
+| [TD-01](#td-01) | P0 | **FIXED** | No composition root: nothing wires collectors to the database |
 | [TD-02](#td-02) | P0 | **FIXED** | Alembic created 12 of the 26 tables the ORM declares |
 | [TD-03](#td-03) | P1 | DEFERRED | Dual schema: 12 original and 14 research tables overlap |
 | [TD-04](#td-04) | P1 | DEFERRED | `MarketSnapshotCollector` populates 6 of 14 context fields |
 | [TD-05](#td-05) | P1 | DEFERRED | `ListingCollector` ignores its `start_date` / `end_date` |
 | [TD-06](#td-06) | P1 | **FIXED** | `listing_date_source` always claimed "exchange" |
 | [TD-07](#td-07) | P1 | DEFERRED | BULL and BEAR regimes unreachable in `ScenarioEngine` |
-| [TD-08](#td-08) | P1 | DEFERRED | `docker compose up` fails on a fresh clone; no migration step |
+| [TD-08](#td-08) | P1 | **FIXED** | `docker compose up` fails on a fresh clone; no migration step |
 | [TD-09](#td-09) | P1 | DEFERRED | 5 of 1100 tests are integration-marked; the pool is fully mocked |
-| [TD-10](#td-10) | P1 | DEFERRED | `python -m hermes`, the only entry point, has no tests |
-| [TD-19](#td-19) | P1 | DEFERRED | Detector state persistence is dead code in the shipped path |
+| [TD-10](#td-10) | P1 | **FIXED** | `python -m hermes`, the only entry point, has no tests |
+| [TD-19](#td-19) | P1 | **FIXED** | Detector state persistence is dead code in the shipped path |
 | [TD-11](#td-11) | P2 | DEFERRED | Migration 002 declares server defaults the ORM does not |
-| [TD-12](#td-12) | P2 | DEFERRED | Detector state persistence does sync file I/O inside `async def` |
+| [TD-12](#td-12) | P2→P1 | **FIXED** | Detector state persistence does sync file I/O inside `async def` |
 | [TD-13](#td-13) | P2 | DEFERRED | `pandas-ta>=0.3.14b1` never built or imported anywhere |
 | [TD-14](#td-14) | P2 | DEFERRED | `ValidationStatus` and `InvestorType` unused; raw strings used instead |
 | [TD-15](#td-15) | P2 | DEFERRED | `feature_vector_with_id` is a module-level patch helper |
 | [TD-16](#td-16) | P2 | DEFERRED | Weak default credentials `hermes:hermes` in three files |
-| [TD-17](#td-17) | P2 | DEFERRED | `docker-compose.yml` uses the obsolete `version:` key |
+| [TD-17](#td-17) | P2 | **FIXED** | `docker-compose.yml` uses the obsolete `version:` key |
 | [TD-18](#td-18) | P2 | DEFERRED | 6 third-party packages stubbed in the sandbox; local green is partial |
+| [TD-20](#td-20) | — | **DECIDED** | Decision record: how duplicate `events` rows are prevented, and why not with a unique constraint |
 
 ---
 
 ## TD-01
 
-**No composition root: nothing wires collectors to the database.** — P0, DEFERRED
+**No composition root: nothing wires collectors to the database.** — P0, **FIXED**
+in `milestone1-composition-root`
 
 **Description.** `src/hermes/__main__.py` exposes one command,
 `run-monitor`, which constructs `ExchangeMonitorPlugin` and nothing else. A
@@ -71,9 +82,42 @@ the message bus, constructs the plugins, wires
 constructor already exists precisely for this), and manages ordered startup and
 shutdown. Expose it as `python -m hermes run` alongside `run-monitor`.
 
-**Why deferred.** A composition root is new architecture, which the milestone
-freeze forbids. `scripts/live_collection_run.py` performs the wiring for
-verification purposes only and is explicitly not a production composition root.
+**Resolution.** `src/hermes/app.py` is the composition root, exposed as
+`python -m hermes run`. It uses only APIs that already existed; no component was
+replaced, no framework was added.
+
+What it wires, in dependency order:
+
+1. one shared `AsyncEngine` from `get_engine()` and one shared
+   `async_sessionmaker` from `get_session_factory()` — every plugin receives that
+   same factory by constructor injection;
+2. a `MessageBus`: `InMemoryBus`, or `RedisStreamsBus` with `--bus redis`;
+3. `ExchangeMonitorPlugin`, now **with** a `state_path` (see TD-19);
+4. `EventPersistencePlugin`, which owns the `EventPipeline` and registers its
+   `process_listing` / `process_delisting` / `process_change` on the monitor's
+   `on_listing` / `on_delisting` / `on_change` seam — the constructor argument
+   `session_factory` that already existed for exactly this purpose;
+5. `HistoricalCollectorPlugin` and `VolumeCollectorPlugin`, the collectors;
+6. `ResearchEnginePlugin`, which owns the validation layer.
+
+Startup order is infrastructure, then consumers, then the monitor **last**, so no
+detection can fire before a subscriber exists. Shutdown is the exact reverse, is
+idempotent, and runs every step even when one raises, so an exception or a signal
+still stops every plugin, stops the bus and disposes the engine. `run()` installs
+`SIGINT` / `SIGTERM` handlers and calls `shutdown()` from a `finally` block.
+
+`run-monitor` is unchanged and still writes nothing; it is kept for backwards
+compatibility.
+
+**Verification.** `tests/test_app_composition_root.py`, 45 tests, including a
+detection reaching `EventPipeline.process_listing` through the registered
+callback, the shared engine and factory identity, monitor-starts-last ordering,
+stop-exactly-once, idempotent shutdown, engine disposal on exception, and both CLI
+commands' parsing. No test touches the network or a real database.
+
+**Residual risk.** The wiring is proven by unit tests only. That it writes rows to
+a real PostgreSQL over 24 hours is `BLOCKED — needs user's machine`; see
+`VERIFICATION_CHECKLIST.md` phases 2 and 3.
 
 ---
 
@@ -292,7 +336,8 @@ returning empty.
 
 ## TD-08
 
-**`docker compose up` fails on a fresh clone; no migration step.** — P1, DEFERRED
+**`docker compose up` fails on a fresh clone; no migration step.** — P1, **FIXED**
+in `milestone1-composition-root`
 
 **Description.** Two separate problems in `docker-compose.yml`:
 
@@ -312,10 +357,28 @@ false}]`, Compose 2.24+) and rely on the defaults already in `Settings`, or ship
 `.env` generation step. Add a one-shot `migrate` service that runs
 `alembic upgrade head` with `app` depending on its successful completion.
 
-**Why deferred.** Cannot be verified in this sandbox: Docker Hub is unreachable,
-so `postgres:16-alpine` and `redis:7-alpine` cannot be pulled and no compose
-change can be proven to work. Fixing it blind would be a claim, not a fix. The
-workaround is step 1 of `docs/REALITY_CHECK_RUNBOOK.md`.
+**Resolution.** Both halves fixed in `docker-compose.yml`:
+
+1. `app` and `migrate` declare `env_file: [{path: .env, required: false}]`, so a
+   fresh clone comes up on the defaults already in `Settings`. `cp .env.example
+   .env` is now optional rather than mandatory. This needs Compose **2.24 or
+   newer**, which the file documents in a header comment.
+2. A one-shot `migrate` service runs `alembic upgrade head` against the `postgres`
+   service, and `app` declares
+   `depends_on: {migrate: {condition: service_completed_successfully}}`, so the
+   application can never start against an empty or stale schema. `alembic upgrade
+   head` is idempotent, so this is safe on every boot.
+
+`app` also now runs the composition root, `command: ["run", "--exchanges",
+"binance"]`, and mounts a named volume at `/app/var` so detector checkpoints
+outlive the container — otherwise the TD-19 fix would be defeated by container
+recreation.
+
+**Verification status.** `BLOCKED — needs user's machine`. Docker Hub is
+unreachable from the sandbox, so `postgres:16-alpine` and `redis:7-alpine` cannot
+be pulled and `docker compose config` cannot be run. The change is structural and
+reviewed but **not executed**. Checks 1.19, 1.21 and 2.1 through 2.17 in
+`VERIFICATION_CHECKLIST.md` are the commands that confirm it.
 
 ---
 
@@ -360,7 +423,8 @@ tests. Converting it into `integration`-marked tests is the real fix.
 
 ## TD-10
 
-**`python -m hermes`, the only entry point, has no tests.** — P1, DEFERRED
+**`python -m hermes`, the only entry point, has no tests.** — P1, **FIXED** in
+`milestone1-composition-root`
 
 **Description.** `src/hermes/__main__.py` is never named by any file under
 `tests/`. Its argument parsing, signal handling (`SIGINT` / `SIGTERM` via
@@ -375,15 +439,22 @@ regression here breaks everything while the suite stays green.
 `run_monitor` starts the plugin, responds to the shutdown event and calls
 `stop()` exactly once.
 
-**Why deferred.** Not fixed only to keep this milestone's diff focused on the
-proven P0/P1 defects. This is the cheapest P1 on the list and should be first in
-the next milestone.
+**Resolution.** `tests/test_app_composition_root.py` covers the entry point:
+`build_parser()` for both subcommands (`run` and `run-monitor` defaults and
+overrides, `--interval`, `--exchanges`, `--state-path` including the empty-string
+"memory-only" form, `--bus` with an unknown value rejected, `--log-level` with an
+unknown value rejected), the no-command exit code `1`, and that `main()` dispatches
+`run` to the composition root and `run-monitor` to the legacy path. Shutdown is
+covered on the `HermesApplication` side: `run()` stops when its event is set, stops
+when the body raises, removes its own signal handlers, stops each plugin exactly
+once, and disposes the engine in every case.
 
 ---
 
 ## TD-19
 
-**Detector state persistence is dead code in the shipped path.** — P1, DEFERRED
+**Detector state persistence is dead code in the shipped path.** — P1, **FIXED**
+in `milestone1-composition-root`
 
 **Description.** `ListingDetector.__init__(state_path: Path | None = None)` writes
 and reads its snapshot state only when `state_path` is set. Both `save_state` and
@@ -425,9 +496,28 @@ newly live write path is atomic and non-blocking. Separately, add a unique
 constraint or an idempotent upsert to the `events` write path so a lost snapshot
 cannot produce duplicate rows.
 
-**Why deferred.** Adding state wiring to the plugin lifecycle and a constraint to
-the `events` table are both schema and lifecycle changes, which the freeze covers.
-Documented, with the duplicate-detection query in place to measure the damage.
+**Resolution.** `ExchangeMonitorPlugin` takes a `state_path` argument, defaulting
+to the module constant `DEFAULT_STATE_PATH`
+(`var/hermes/exchange_monitor_state.json`), passes it to `ListingDetector`, and
+**awaits `detector.load_state()` during `initialize()`**. `save_state()` is called
+on shutdown, so the snapshot survives a restart and the first cycle after a restart
+no longer reports every market as new. The composition root threads the path
+through `AppConfig.state_path`, and `python -m hermes run --state-path ''` keeps
+the old memory-only behaviour when that is wanted. The Compose `app` service mounts
+a named volume at `/app/var` so the file outlives the container.
+
+TD-12 was fixed in the same commit, as this entry required, so the newly live
+write path is atomic and off the event loop.
+
+The duplicate-`Event` consequence is addressed separately, and deliberately
+without a schema change; see [TD-20](#td-20) for the decision and its
+justification.
+
+**Verification.** `tests/test_detector_persistence.py` (18 tests) and the
+`state_path` / `load_state` cases in `tests/test_app_composition_root.py`,
+including a simulated restart in which a listing that appeared while the process
+was down is detected afterwards, a control proving the same listing is **missed**
+without a checkpoint, and a second restart that does **not** re-emit it.
 
 ---
 
@@ -459,7 +549,8 @@ which is the frozen schema module.
 
 ## TD-12
 
-**Detector state persistence does sync file I/O inside `async def`.** — P2, DEFERRED
+**Detector state persistence does sync file I/O inside `async def`.** — P2,
+promoted to P1 by the TD-19 fix, **FIXED** in `milestone1-composition-root`
 
 **Description.** `src/hermes/plugins/exchange_monitor/detector.py`:
 
@@ -485,9 +576,23 @@ both methods return before touching the disk (TD-19). This is P2 rather than P1
 only because of that. Activating state persistence without fixing this promotes it
 to P1 immediately, so TD-19 and TD-12 must be fixed together.
 
-**Fix.** Write to a temporary file in the same directory and `os.replace()` it
-over the target for atomicity, and move both the serialisation and the write into
-`asyncio.to_thread`.
+**Resolution.** Fixed together with TD-19, in the same commit, exactly as this
+entry required — fixing TD-19 alone would have promoted this to a live P1.
+
+`save_state()` now serialises and writes inside a single `asyncio.to_thread` call,
+into a temporary file created in the **same directory** as the target, then
+`os.replace()`s it over the target. `os.replace()` is atomic within a filesystem,
+so a reader sees either the complete old file or the complete new one, never a
+truncation. Missing parent directories are created. If the write fails, the
+temporary file is removed and the previous state file is left intact.
+`load_state()` reads and parses inside `asyncio.to_thread` too, so neither
+direction blocks the event loop.
+
+**Verification.** `tests/test_detector_persistence.py`: `save_state` replaces
+through a temp file, leaves no temp files behind, leaves the previous state intact
+when the write fails, creates missing parent directories, and both serialisation
+and I/O run off the event loop — the last asserted by patching `asyncio.to_thread`
+rather than by timing, so it cannot pass by accident.
 
 ---
 
@@ -576,7 +681,8 @@ from settings anyway.
 
 ## TD-17
 
-**`docker-compose.yml` uses the obsolete `version:` key.** — P2, DEFERRED
+**`docker-compose.yml` uses the obsolete `version:` key.** — P2, **FIXED** in
+`milestone1-composition-root`
 
 **Description.** The file opens with `version: "3.9"`. Compose v2 ignores it and
 warns on every invocation.
@@ -584,7 +690,9 @@ warns on every invocation.
 **Why it matters.** Cosmetic, but it is the first output a new user sees, next to
 the real failure in TD-08.
 
-**Fix.** Delete the line.
+**Resolution.** The line is gone, fixed opportunistically while TD-08 was being
+fixed in the same file. `grep -c '^version:' docker-compose.yml` returns `0`,
+verified in the sandbox.
 
 ---
 
@@ -614,3 +722,88 @@ sandbox proves anything about SQLAlchemy, pydantic validation or CCXT.
 `pip install -e '.[dev]'`, and job `integration` now fails outright if any of the
 nine required packages is missing, so the real-dependency path can never
 silently degrade to stubs.
+
+---
+
+## TD-20
+
+**Decision record: duplicate `events` rows are prevented in the `EventPipeline`
+write path, not by a unique constraint.** — **DECIDED** in
+`milestone1-composition-root`
+
+**The requirement.** Phase 5 of the reality check requires **no duplicate
+events**. The `events` table has no unique constraint, so before this decision a
+lost or absent detector snapshot inserted one duplicate `Event` row per market on
+every restart. `exchange_listings` was already protected by `uq_exchange_listing`;
+`events` was not.
+
+**The two options considered.**
+
+- **(a) Schema.** Migration `003` adding a unique constraint on `events`, plus
+  `ON CONFLICT DO NOTHING` on the insert.
+- **(b) Application.** Idempotency in the `EventPipeline` write path, with no
+  schema change.
+
+**Decision: (b).**
+
+**Justification.**
+
+1. **A unique constraint cannot express this identity.** An event's natural
+   identity is `(event_type, source, title, description)`, all derived
+   deterministically from the detected event. Its `event_date` is the wall-clock
+   moment of **detection**, so it differs on every re-detection of the same
+   real-world event. A unique constraint must therefore either
+   *include* `event_date`, in which case it never matches a duplicate and is
+   decoration, or *exclude* it, in which case it permanently forbids legitimate
+   recurrence — delist, relist, delist again — and turns a correct second event
+   into a hard `IntegrityError`. Neither is correct. "Duplicate" here is
+   inherently **time-windowed**, and a unique constraint cannot be.
+2. **Option (a) could not be verified offline, and would have shipped unproven.**
+   There is no PostgreSQL in the development sandbox, so a migration `003` would
+   have been exercised only by the static parity checker and CI. Shipping a schema
+   change to solve a problem whose correct form the schema cannot express, while
+   unable to run it, is the worse of the two risks.
+3. **Option (b) is testable here, and is tested.** The probe is ordinary
+   application logic and is covered by unit tests, including across a simulated
+   restart.
+4. **It keeps migration parity at full strength.** `scripts/check_migration_parity.py`
+   and `tests/test_migration_parity.py` stay green at full parity — 26 ORM tables,
+   26 migration tables — because the ORM and the migrations were not changed at
+   all. Verified in the sandbox.
+
+**Implementation.** `EventPipeline._is_duplicate_event()` runs before each insert
+in `process_listing`, `process_delisting` and `process_change`. It selects any
+existing `Event` matching `(event_type, source, title, description)` whose
+`event_date` falls within `dedup_window_seconds` before the incoming event's
+`event_date`, and skips the write if one exists. The window defaults to
+`DEFAULT_DEDUP_WINDOW_SECONDS = 86_400` (24 hours), is injectable per pipeline, is
+threaded through `AppConfig.dedup_window_seconds`, and setting it to `0` disables
+the probe.
+
+**Verification.** `tests/plugins/test_event_persistence.py`: an identical listing,
+delisting and change are each written once; the probe is what suppresses it, not
+an incidental constraint; the probe is skipped when the window is `0`; the probe
+returns true only when a row genuinely matches; the default window is 24 hours;
+and the plugin passes the window through to the pipeline. Plus
+`tests/test_detector_persistence.py`, which shows a second restart does not re-emit
+a known listing.
+
+**Accepted limitations, stated honestly.**
+
+1. **Two concurrent writers can still race.** The probe is a read followed by a
+   write, not an atomic upsert, so two processes inserting the same event in the
+   same instant can both see nothing and both insert. Hermes runs one collector
+   process, so this is not currently reachable — but it becomes reachable the
+   moment a second replica is deployed. If that is ever wanted, revisit with a
+   partial unique index over a *derived* identity column plus `ON CONFLICT DO
+   NOTHING`, which is option (a) done correctly, rather than the naive constraint
+   rejected above.
+2. **It costs one indexed `SELECT` per event.** Negligible at the observed event
+   rate, and `benchmark.py` measures `db_indexed_select_p95_ms` against a 50 ms
+   threshold so a regression is caught.
+3. **A re-detection outside the 24-hour window is written again**, by design: at
+   that point it is a legitimately recurring event, not a duplicate.
+
+**How to falsify this claim on real hardware.** Checks 5.1, 5.7, 5.9 and 7.9 in
+`VERIFICATION_CHECKLIST.md`. 5.9 deliberately deletes the checkpoint to force
+re-detection of every market and requires the `events` count to stay unchanged.

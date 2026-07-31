@@ -97,16 +97,12 @@ class TestLazySDKImports:
     """The vendor SDK must be importable only from inside a function body."""
 
     @pytest.mark.parametrize(("module", "vendor", "_cls"), PROVIDER_CASES)
-    def test_no_module_scope_vendor_import(
-        self, module: object, vendor: str, _cls: type
-    ) -> None:
+    def test_no_module_scope_vendor_import(self, module: object, vendor: str, _cls: type) -> None:
         """No top-level Import/ImportFrom names the vendor package."""
         assert module_scope_vendor_imports(module, vendor) == []
 
     @pytest.mark.parametrize(("module", "vendor", "_cls"), PROVIDER_CASES)
-    def test_vendor_imported_inside_complete(
-        self, module: object, vendor: str, _cls: type
-    ) -> None:
+    def test_vendor_imported_inside_complete(self, module: object, vendor: str, _cls: type) -> None:
         """The vendor import lives in _complete, the method that needs it."""
         assert function_scope_vendor_imports(module, vendor) == ["_complete"]
 
@@ -146,9 +142,7 @@ class TestNoCredentialParameters:
             assert not CREDENTIAL_PARAM_PATTERN.search(name), name
 
     @pytest.mark.parametrize(("_module", "_vendor", "provider_cls"), PROVIDER_CASES)
-    def test_repr_is_redacted(
-        self, _module: object, _vendor: str, provider_cls: type
-    ) -> None:
+    def test_repr_is_redacted(self, _module: object, _vendor: str, provider_cls: type) -> None:
         """repr() shows the redaction marker and no key material."""
         provider = provider_cls(settings=Settings(llm_anthropic_api_key="sk-leak-me"))
         assert REDACTED in repr(provider)
@@ -165,13 +159,9 @@ class TestMissingKeyIsALoudError:
             (OpenAIProvider, "HERMES_LLM_OPENAI_API_KEY"),
         ],
     )
-    def test_empty_key_raises_runtime_error(
-        self, provider_cls: type, setting_name: str
-    ) -> None:
+    def test_empty_key_raises_runtime_error(self, provider_cls: type, setting_name: str) -> None:
         """complete() raises RuntimeError mentioning the setting name."""
-        provider = provider_cls(
-            settings=Settings(llm_anthropic_api_key="", llm_openai_api_key="")
-        )
+        provider = provider_cls(settings=Settings(llm_anthropic_api_key="", llm_openai_api_key=""))
         with pytest.raises(RuntimeError) as excinfo:
             run_async(provider.complete(make_request()))
         message = str(excinfo.value)
@@ -223,17 +213,13 @@ class TestCostComputation:
         assert AnthropicProvider.estimate_cost_usd("claude-3-opus-20240229", 0, 0) == 0.0
 
     @pytest.mark.parametrize(("_module", "_vendor", "provider_cls"), PROVIDER_CASES)
-    def test_unpriced_model_raises(
-        self, _module: object, _vendor: str, provider_cls: type
-    ) -> None:
+    def test_unpriced_model_raises(self, _module: object, _vendor: str, provider_cls: type) -> None:
         """An unknown model must raise rather than be recorded as free."""
         with pytest.raises(KeyError, match="No price entry"):
             provider_cls.estimate_cost_usd("not-a-real-model", 100, 100)
 
     @pytest.mark.parametrize(("module", "_vendor", "_cls"), PROVIDER_CASES)
-    def test_every_default_model_is_priced(
-        self, module: object, _vendor: str, _cls: type
-    ) -> None:
+    def test_every_default_model_is_priced(self, module: object, _vendor: str, _cls: type) -> None:
         """Every tier's default model has a price entry."""
         defaults = module.DEFAULT_MODELS  # type: ignore[attr-defined]
         prices = module.PRICE_PER_1K  # type: ignore[attr-defined]

@@ -342,9 +342,7 @@ class TestExplanationToSlots:
 
     def test_all_values_are_strings(self) -> None:
         """Slots must be strings so the cache key is stable."""
-        explanation = Explanation(
-            conclusion="c", confidence=0.5, data_quality=0.25, sample_size=42
-        )
+        explanation = Explanation(conclusion="c", confidence=0.5, data_quality=0.25, sample_size=42)
         for value in explanation_to_slots(explanation).values():
             assert isinstance(value, str)
 
@@ -352,9 +350,7 @@ class TestExplanationToSlots:
         """A real Stage 3C composite Explanation renders every built-in template."""
         builder = ExplanationBuilder()
         explanation = builder.build_composite_explanation(
-            similar_events=[
-                SimilarEvent(event_id="evt_1", similarity_score=0.9, outcome="pump")
-            ],
+            similar_events=[SimilarEvent(event_id="evt_1", similarity_score=0.9, outcome="pump")],
             probability_distribution=ProbabilityDistribution(
                 pump_pct=70.0,
                 dump_pct=20.0,

@@ -194,9 +194,7 @@ class BudgetTracker:
         if total_credits < 0:
             raise ValueError(f"total_credits must be non-negative, got {total_credits}")
         if not 0.0 <= reserve_fraction < 1.0:
-            raise ValueError(
-                f"reserve_fraction must satisfy 0 <= f < 1, got {reserve_fraction}"
-            )
+            raise ValueError(f"reserve_fraction must satisfy 0 <= f < 1, got {reserve_fraction}")
         self._total = float(total_credits)
         self._thresholds = parse_thresholds(warning_thresholds)
         self._reserve_fraction = float(reserve_fraction)

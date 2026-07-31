@@ -217,7 +217,9 @@ class InMemoryLLMCache(LLMCache):
         """Drop every expired entry, counting each as an expiration."""
         if self._ttl_seconds <= 0:
             return
-        expired = [key for key, (_, stored_at) in self._entries.items() if self._is_expired(stored_at)]
+        expired = [
+            key for key, (_, stored_at) in self._entries.items() if self._is_expired(stored_at)
+        ]
         for key in expired:
             del self._entries[key]
             self._expirations += 1

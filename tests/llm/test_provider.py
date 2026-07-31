@@ -140,9 +140,7 @@ class TestMockProviderDeterminism:
         """A canned response keyed by cache_key overrides the synthesized text."""
         provider = MockProvider(canned={"key-a": "canned text"})
         assert run_async(provider.complete(make_request(cache_key="key-a"))).text == "canned text"
-        assert (
-            run_async(provider.complete(make_request(cache_key="key-z"))).text != "canned text"
-        )
+        assert run_async(provider.complete(make_request(cache_key="key-z"))).text != "canned text"
 
     def test_model_used_records_the_tier(self) -> None:
         """model_used names the tier so spend can be attributed."""

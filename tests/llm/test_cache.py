@@ -65,9 +65,7 @@ class TestAbstractContract:
 
     def test_abstract_surface_is_pinned(self) -> None:
         """The five abstract members are the whole backend contract."""
-        assert LLMCache.__abstractmethods__ == frozenset(
-            {"get", "set", "stats", "clear", "size"}
-        )
+        assert LLMCache.__abstractmethods__ == frozenset({"get", "set", "stats", "clear", "size"})
 
 
 class TestHitsAndMisses:

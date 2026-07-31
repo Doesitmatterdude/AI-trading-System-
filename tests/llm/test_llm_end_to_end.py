@@ -89,9 +89,7 @@ class Pipeline:
             call_context=call_context,
             input_chars=sum(len(value) for value in slots.values()),
         )
-        request = build_request(
-            template, slots, call_context=call_context, tier=decision.tier
-        )
+        request = build_request(template, slots, call_context=call_context, tier=decision.tier)
 
         cached = self.cache.get(request.cache_key)
         if cached is not None:
@@ -184,9 +182,7 @@ class TestSecondPassHitsCache:
         pipeline.run(explanation())
         pipeline.run(explanation())
         assert pipeline.budget.status().spent == pytest.approx(2.0)
-        assert pipeline.budget.spend_by_task_type() == {
-            "render_explanation": pytest.approx(2.0)
-        }
+        assert pipeline.budget.spend_by_task_type() == {"render_explanation": pytest.approx(2.0)}
 
     def test_metrics_registry_reports_the_composed_spend(self) -> None:
         """Spend flows through the existing registry, not a parallel path."""
@@ -198,9 +194,9 @@ class TestSecondPassHitsCache:
         assert pipeline.metrics.compute_metric(
             "llm_cached_call_rate", records
         ).value == pytest.approx(0.5)
-        assert pipeline.metrics.compute_metric(
-            "llm_credits_spent", records
-        ).value == pytest.approx(pipeline.budget.status().spent)
+        assert pipeline.metrics.compute_metric("llm_credits_spent", records).value == pytest.approx(
+            pipeline.budget.status().spent
+        )
 
 
 class TestForbiddenContextShortCircuits:

@@ -146,9 +146,7 @@ class TestSpendAccounting:
     def test_spendable_remaining_never_negative(self) -> None:
         """Once inside the reserve, spendable_remaining floors at zero."""
         tr = tracker(100.0, reserve_fraction=0.2)
-        tr.record_spend(
-            response(95.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
-        )
+        tr.record_spend(response(95.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM)
         assert tr.status().spendable_remaining == 0.0
 
     def test_cached_response_costs_nothing(self) -> None:
@@ -181,9 +179,7 @@ class TestHardCapLatches:
             response(100.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
         )
         with pytest.raises(BudgetExhaustedError):
-            tr.check_affordable(
-                0.01, task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
-            )
+            tr.check_affordable(0.01, task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM)
 
     def test_second_identical_call_still_raises(self) -> None:
         """The breaker latches: it does not recover between calls."""
@@ -202,9 +198,7 @@ class TestHardCapLatches:
         """A tiny request is refused too once the breaker has tripped."""
         tr = tracker(100.0)
         with pytest.raises(BudgetExhaustedError):
-            tr.check_affordable(
-                1000.0, task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
-            )
+            tr.check_affordable(1000.0, task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM)
         with pytest.raises(BudgetExhaustedError):
             tr.check_affordable(
                 0.000_001, task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
@@ -231,9 +225,7 @@ class TestWarningThresholds:
         recorder = recording_logger(budget_module)
         tr = tracker(100.0, thresholds="0.5,0.8,0.95")
         for amount in (55.0, 30.0, 12.0):
-            tr.record_spend(
-                response(amount), task_type=TaskType.SUMMARIZE, tier=ModelTier.SMALL
-            )
+            tr.record_spend(response(amount), task_type=TaskType.SUMMARIZE, tier=ModelTier.SMALL)
         crossed = [
             kwargs["threshold"]
             for _, event, kwargs in recorder.records
@@ -280,21 +272,15 @@ class TestReserveProtection:
     def test_routine_task_refused_inside_reserve(self) -> None:
         """At 85% spent with a 20% reserve, rendering is refused."""
         tr = tracker(100.0, reserve_fraction=0.2)
-        tr.record_spend(
-            response(85.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
-        )
+        tr.record_spend(response(85.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM)
         with pytest.raises(ReserveProtectedError, match="reserve"):
             tr.check_affordable(1.0, task_type=TaskType.RENDER_EXPLANATION, tier=ModelTier.SMALL)
 
     def test_high_value_task_permitted_inside_reserve(self) -> None:
         """The same state permits PROBABILITY_REASONING."""
         tr = tracker(100.0, reserve_fraction=0.2)
-        tr.record_spend(
-            response(85.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
-        )
-        tr.check_affordable(
-            1.0, task_type=TaskType.PROBABILITY_REASONING, tier=ModelTier.MEDIUM
-        )
+        tr.record_spend(response(85.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM)
+        tr.check_affordable(1.0, task_type=TaskType.PROBABILITY_REASONING, tier=ModelTier.MEDIUM)
 
     def test_reserve_cannot_be_drained_by_repeated_routine_calls(self) -> None:
         """A run of cheap routine calls stops at the reserve floor, not the cap."""
@@ -331,9 +317,7 @@ class TestReserveProtection:
     def test_reserve_refusal_does_not_trip_the_breaker(self) -> None:
         """A reserve refusal is not budget exhaustion."""
         tr = tracker(100.0, reserve_fraction=0.2)
-        tr.record_spend(
-            response(85.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
-        )
+        tr.record_spend(response(85.0), task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM)
         with pytest.raises(ReserveProtectedError):
             tr.check_affordable(1.0, task_type=TaskType.SUMMARIZE, tier=ModelTier.SMALL)
         assert tr.is_tripped is False
@@ -346,12 +330,8 @@ class TestBreakdowns:
     def loaded() -> BudgetTracker:
         """Tracker with three task types across two tiers."""
         tr = tracker(1000.0, reserve_fraction=0.0)
-        tr.record_spend(
-            response(1.0), task_type=TaskType.RENDER_EXPLANATION, tier=ModelTier.SMALL
-        )
-        tr.record_spend(
-            response(2.0), task_type=TaskType.RENDER_EXPLANATION, tier=ModelTier.SMALL
-        )
+        tr.record_spend(response(1.0), task_type=TaskType.RENDER_EXPLANATION, tier=ModelTier.SMALL)
+        tr.record_spend(response(2.0), task_type=TaskType.RENDER_EXPLANATION, tier=ModelTier.SMALL)
         tr.record_spend(response(4.0), task_type=TaskType.SUMMARIZE, tier=ModelTier.SMALL)
         tr.record_spend(
             response(8.0), task_type=TaskType.PROBABILITY_REASONING, tier=ModelTier.MEDIUM
@@ -403,9 +383,7 @@ class TestMetricsRegistryIntegration:
         tr = tracker(1000.0, reserve_fraction=0.0)
         tr.register_metrics(registry)
         for amount in (1.5, 2.5, 6.0):
-            tr.record_spend(
-                response(amount), task_type=TaskType.SUMMARIZE, tier=ModelTier.SMALL
-            )
+            tr.record_spend(response(amount), task_type=TaskType.SUMMARIZE, tier=ModelTier.SMALL)
         result = registry.compute_metric("llm_credits_spent", tr.spend_records())
         assert result.value == pytest.approx(tr.status().spent)
         assert result.sample_size == 3
@@ -439,9 +417,9 @@ class TestMetricsRegistryIntegration:
         assert registry.compute_metric("llm_cached_call_rate", records).value == pytest.approx(
             2 / 3
         )
-        assert registry.compute_metric(
-            "llm_avg_credits_per_call", records
-        ).value == pytest.approx(1.0)
+        assert registry.compute_metric("llm_avg_credits_per_call", records).value == pytest.approx(
+            1.0
+        )
 
     def test_empty_records_yield_zeroes(self) -> None:
         """The metrics handle an empty record list without dividing by zero."""

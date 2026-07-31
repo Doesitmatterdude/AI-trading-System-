@@ -125,9 +125,7 @@ class TestEdgeCases:
 
     def test_missing_optional_summary_is_omitted(self) -> None:
         """No 'Similar historical events' heading when there is no summary."""
-        rendered = render_explanation_deterministically(
-            Explanation(conclusion="c", confidence=0.1)
-        )
+        rendered = render_explanation_deterministically(Explanation(conclusion="c", confidence=0.1))
         assert "Similar historical events" not in rendered
 
     def test_marks_itself_as_llm_free(self) -> None:

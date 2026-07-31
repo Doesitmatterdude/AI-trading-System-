@@ -153,9 +153,7 @@ class TestEscalation:
         assert kwargs["tier"] == "medium"
         assert "8000" in kwargs["reason"]
 
-    def test_no_escalation_emits_no_warning(
-        self, router: ModelRouter, recording_logger
-    ) -> None:
+    def test_no_escalation_emits_no_warning(self, router: ModelRouter, recording_logger) -> None:
         """The common path is silent, so escalations stand out in the logs."""
         recorder = recording_logger(router_module)
         router.route(TaskType.RENDER_EXPLANATION, call_context=CallContext.USER_REQUEST)

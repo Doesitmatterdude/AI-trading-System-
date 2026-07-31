@@ -24,8 +24,7 @@ def _render_evidence(items: list[Evidence]) -> list[str]:
     if not items:
         return [EMPTY_SECTION_TEXT]
     return [
-        f"  - {item.factor}: {item.value} "
-        f"(weight={item.weight:.3f}, source={item.source})"
+        f"  - {item.factor}: {item.value} " f"(weight={item.weight:.3f}, source={item.source})"
         for item in items
     ]
 

@@ -281,8 +281,7 @@ class MockProvider(LLMProvider):
     def _synthesize(request: LLMRequest) -> str:
         """Build deterministic text that varies with the request's cache key."""
         return (
-            f"[mock:{request.task_type}:{request.tier}] "
-            f"key={request.cache_key[:16] or 'none'}"
+            f"[mock:{request.task_type}:{request.tier}] " f"key={request.cache_key[:16] or 'none'}"
         )
 
     @staticmethod

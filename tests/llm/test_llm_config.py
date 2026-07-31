@@ -93,12 +93,8 @@ class TestEnvExampleParity:
         """Each llm_* field has a matching HERMES_LLM_* line in .env.example."""
         import pathlib
 
-        env_example = (
-            pathlib.Path(__file__).resolve().parents[2] / ".env.example"
-        ).read_text()
-        llm_fields = [
-            name for name in Settings.__annotations__ if name.startswith("llm_")
-        ]
+        env_example = (pathlib.Path(__file__).resolve().parents[2] / ".env.example").read_text()
+        llm_fields = [name for name in Settings.__annotations__ if name.startswith("llm_")]
         assert llm_fields, "expected llm_* fields on Settings"
         for name in llm_fields:
             assert f"HERMES_{name.upper()}=" in env_example
@@ -107,9 +103,7 @@ class TestEnvExampleParity:
         """Credential lines in .env.example are placeholders only."""
         import pathlib
 
-        env_example = (
-            pathlib.Path(__file__).resolve().parents[2] / ".env.example"
-        ).read_text()
+        env_example = (pathlib.Path(__file__).resolve().parents[2] / ".env.example").read_text()
         assert "HERMES_LLM_ANTHROPIC_API_KEY=your-key-here" in env_example
         assert "HERMES_LLM_OPENAI_API_KEY=your-key-here" in env_example
         assert "sk-ant-" not in env_example

@@ -193,15 +193,11 @@ class TestLogSites:
         cache.set("another-key", response)
 
         # Budget: cross every warning threshold plus the exhaustion log site.
-        tracker = BudgetTracker(
-            10.0, warning_thresholds="0.5,0.8,0.95", reserve_fraction=0.0
-        )
+        tracker = BudgetTracker(10.0, warning_thresholds="0.5,0.8,0.95", reserve_fraction=0.0)
         priced = LLMResponse(
             text="t", model_used="m", cost_usd=9.9, provider="anthropic", prompt_tokens=1
         )
-        tracker.record_spend(
-            priced, task_type=TaskType.SUMMARIZE, tier=ModelTier.SMALL
-        )
+        tracker.record_spend(priced, task_type=TaskType.SUMMARIZE, tier=ModelTier.SMALL)
         with pytest.raises(BudgetExhaustedError):
             tracker.check_affordable(
                 5.0, task_type=TaskType.REPORT_GENERATION, tier=ModelTier.MEDIUM
@@ -224,9 +220,7 @@ class TestLogSites:
         assert_no_sentinel(str(excinfo.value), where="missing-key error")
         assert_no_sentinel(recorder.rendered(), where="anthropic log records")
 
-    def test_configured_key_never_reaches_an_exception(
-        self, keyed_settings: Settings
-    ) -> None:
+    def test_configured_key_never_reaches_an_exception(self, keyed_settings: Settings) -> None:
         """With a key set and no SDK installed, the error still holds no key."""
         import importlib.util
 

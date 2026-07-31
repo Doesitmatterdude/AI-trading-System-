@@ -104,7 +104,7 @@ all target these tables. Nothing caught it because the test suite builds its
 schema with `Base.metadata.create_all`, which never consults a migration.
 
 **Fix (applied).** `002_research_tables.py` creates all 14 tables with their
-columns, 55 indexes, 5 named unique constraints and the 2 `CASCADE` foreign keys
+columns, 59 indexes, 5 named unique constraints and the 2 `CASCADE` foreign keys
 onto `historical_research_events`, and drops them children-first on downgrade.
 
 Guards added so it cannot regress:
